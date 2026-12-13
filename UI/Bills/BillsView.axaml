@@ -29,7 +29,7 @@
                   Background="White">
             <DataGrid.Columns>
                 <DataGridTextColumn Header="Invoice No"    Binding="{Binding InvoiceNumber}"                                 Width="120" FontFamily="{StaticResource WinFontMono}"/>
-                <DataGridTextColumn Header="Date"          Binding="{Binding InvoiceDate, StringFormat='{}{0:dd-MMM-yyyy}'}" Width="100"/>
+                <DataGridTextColumn Header="Date"          Binding="{Binding InvoiceDate, StringFormat='{}{0:dd/MM/yyyy}'}" Width="100"/>
                 <DataGridTextColumn Header="Customer"      Binding="{Binding CustomerName}"                                  Width="*"/>
                 <DataGridTextColumn Header="Gross (₹)"    Binding="{Binding GrossAmount, StringFormat='{}{0:N2}'}"          Width="100" FontFamily="{StaticResource WinFontMono}"/>
                 <DataGridTextColumn Header="Discount (₹)" Binding="{Binding Discount, StringFormat='{}{0:N2}'}"             Width="100" FontFamily="{StaticResource WinFontMono}"/>

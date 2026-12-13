@@ -11,6 +11,7 @@ using QuestPDF.Fluent;
 using InvoicePro.Data.SQLite;
 using InvoicePro.Models;
 using InvoicePro.Services;
+using InvoicePro.Utils;
 using InvoicePro.ViewModels;
 
 namespace InvoicePro.UI.CreditNote;
@@ -99,7 +100,7 @@ public partial class CreditNotesListViewModel : ViewModelBase
             {
                 DocumentType          = "CREDIT_NOTE",
                 DocumentNumber        = full.CreditNoteNumber,
-                DocumentDate          = full.CreditNoteDate.ToString("dd-MMM-yyyy"),
+                DocumentDate          = full.CreditNoteDate.ToString("dd/MM/yyyy"),
                 OriginalInvoiceNumber = full.OriginalInvNo ?? "",
                 Company        = company,
                 Customer = new PrintCustomerModel
@@ -136,8 +137,8 @@ public partial class CreditNotesListViewModel : ViewModelBase
                 Transport     = !string.IsNullOrWhiteSpace(full.TransportName) ? full.TransportName : "",
                 ReverseCharge = string.Equals(full.ReverseCharge, "Yes", StringComparison.OrdinalIgnoreCase),
                 DateOfSupply  = full.DateOfSupply == default
-                    ? full.CreditNoteDate.ToString("dd-MMM-yyyy")
-                    : full.DateOfSupply.ToString("dd-MMM-yyyy"),
+                    ? full.CreditNoteDate.ToString("dd/MM/yyyy")
+                    : full.DateOfSupply.ToString("dd/MM/yyyy"),
                 PlaceOfSupply = !string.IsNullOrWhiteSpace(full.PlaceOfSupply) ? full.PlaceOfSupply : "",
                 Items = full.Items.Select(x => new PrintItemModel
                 {
@@ -155,7 +156,7 @@ public partial class CreditNotesListViewModel : ViewModelBase
             var doc  = new MasterDocumentTemplate(printModel);
             var path = Path.Combine(Path.GetTempPath(), $"CreditNote_{full.CreditNoteNumber.Replace(" ", "_")}.pdf");
             doc.GeneratePdf(path);
-            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+            PdfLauncher.Open(path);
         }
         catch (Exception ex)
         {
@@ -212,14 +213,24 @@ public partial class CreditNotesListViewModel : ViewModelBase
             if (!ok) return;
         }
 
-        using var db = new BillingDbContext();
-        var cn = await db.CreditNotes.FindAsync(SelectedCreditNote.Id);
-        if (cn != null)
+        try
         {
-            db.CreditNotes.Remove(cn);
-            await db.SaveChangesAsync();
-            SelectedCreditNote = null;
-            await LoadCreditNotesAsync();
+            using var db = new BillingDbContext();
+            var cn = await db.CreditNotes
+                .Include(c => c.Items)
+                .FirstOrDefaultAsync(c => c.Id == SelectedCreditNote.Id);
+            if (cn != null)
+            {
+                db.CreditNoteItems.RemoveRange(cn.Items);
+                db.CreditNotes.Remove(cn);
+                await db.SaveChangesAsync();
+                SelectedCreditNote = null;
+                await LoadCreditNotesAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            NavigationService.SetStatus?.Invoke($"Delete failed: {ex.Message}");
         }
     }
 }

@@ -3,366 +3,457 @@ using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
 using InvoicePro.Models;
 using InvoicePro.Utils;
+using System;
 using System.Linq;
 
 namespace InvoicePro.Services;
 
 public class MasterDocumentTemplate : IDocument
 {
-    private PrintDocumentModel _model;
+    private readonly PrintDocumentModel _m;
+    private string _copyLabel = "Original for Recipient";
 
-    // Brand Colors
-    private readonly string TextPrimary = "#1F2937";
-    private readonly string TextMuted = "#6B7280";
-    private readonly string BorderColor = "#E5E7EB";
-    private readonly string HeaderBg = "#F3F4F6";
-    private readonly string Accent = "#0F172A";
+    // The three copy labels printed on successive pages
+    private static readonly string[] CopyLabels = {
+        "Original for Recipient",
+        "Duplicate for Transporter",
+        "Triplicate for Supplier"
+    };
 
-    public MasterDocumentTemplate(PrintDocumentModel model)
+    // Strip common prefixes the DummyDataStore already embeds
+    private string RegdOff  => Strip(_m.Company.RegisteredOffice, "Regd.Off:", "Regd. Off:", "Regd Off:");
+    private string SalesOff => Strip(_m.Company.SalesOffice,      "Sales Office:", "Sales Off:");
+    private string Phone    => Strip(_m.Company.Phone,            "Ph.", "Ph ", "Phone:", "Phone ");
+
+    private static string Strip(string value, params string[] prefixes)
     {
-        _model = model;
+        var v = (value ?? "").Trim();
+        foreach (var p in prefixes)
+            if (v.StartsWith(p, StringComparison.OrdinalIgnoreCase))
+                return v.Substring(p.Length).Trim();
+        return v;
     }
 
+    public MasterDocumentTemplate(PrintDocumentModel model) => _m = model;
+
     public DocumentMetadata GetMetadata() => DocumentMetadata.Default;
-    
     public DocumentSettings GetSettings() => DocumentSettings.Default;
 
     public void Compose(IDocumentContainer container)
     {
-        container
-            .Page(page =>
+        foreach (var label in CopyLabels)
+        {
+            _copyLabel = label;
+            container.Page(page =>
             {
                 page.Size(PageSizes.A4);
-                page.Margin(15, Unit.Millimetre);
+                page.MarginHorizontal(13, Unit.Millimetre);
+                page.MarginVertical(8,  Unit.Millimetre);
                 page.PageColor(Colors.White);
-                page.DefaultTextStyle(x => x.FontSize(9).FontFamily("Noto Sans").FontColor(TextPrimary));
-
-                page.Content().Element(ComposeContent);
+                page.DefaultTextStyle(x => x.FontSize(8f).FontFamily("Noto Sans").FontColor("#000000"));
+                page.Content().Element(ComposeAll);
             });
+        }
     }
 
-    private void ComposeContent(IContainer container)
+    private void ComposeAll(IContainer c)
     {
-        container.Column(col =>
+        c.Column(col =>
         {
-            col.Spacing(20);
-
-            col.Item().Element(ComposeHeader);
-            col.Item().Element(ComposeAddresses);
-            col.Item().Element(ComposeTransportStrip);
-            col.Item().Element(ComposeLineItems);
-            
-            // Ensure the summary block doesn't split across pages
-            col.Item().EnsureSpace().Element(ComposeSummaryAndBank);
+            col.Item().Element(TitleRow);
+            col.Item().PaddingTop(3).Element(CompanyAndMeta);
+            col.Item().PaddingTop(4).Element(PartiesRow);
+            col.Item().PaddingTop(3).Element(TransportStrip);
+            col.Item().PaddingTop(4).Element(ProductTable);
+            col.Item().PaddingTop(4).Element(GstAndSummary);
+            col.Item().PaddingTop(3).Element(AmountInWords);
+            col.Item().PaddingTop(5).Element(BottomSection);
         });
     }
 
-    private void ComposeHeader(IContainer container)
+    // ── 1. Title ──────────────────────────────────────────────────────────
+    private void TitleRow(IContainer c)
     {
-        container.Row(row =>
+        c.Row(row =>
         {
-            // Left: Company Details
-            row.RelativeItem().Column(col =>
-            {
-                col.Item().Text(string.IsNullOrEmpty(_model.Company.Name) ? "COMPANY NAME" : _model.Company.Name)
-                    .FontSize(16).Bold().FontColor(Accent);
-                
-                col.Item().PaddingTop(4).DefaultTextStyle(x => x.FontSize(8).FontColor(TextMuted)).Text(t =>
-                {
-                    if (!string.IsNullOrEmpty(_model.Company.RegisteredOffice)) t.Line($"Regd: {_model.Company.RegisteredOffice}");
-                    if (!string.IsNullOrEmpty(_model.Company.SalesOffice)) t.Line($"Sales: {_model.Company.SalesOffice}");
-                });
-
-                col.Item().PaddingTop(4).DefaultTextStyle(x => x.FontSize(8).FontColor(TextMuted)).Text(t =>
-                {
-                    if (!string.IsNullOrEmpty(_model.Company.Phone))
-                    {
-                        t.Span($"Phone: {_model.Company.Phone}   ");
-                    }
-                    if (!string.IsNullOrEmpty(_model.Company.GSTIN))
-                    {
-                        t.Span("GSTIN: ").Medium(); 
-                        t.Span(_model.Company.GSTIN);
-                    }
-                });
-            });
-
-            // Right: Invoice Metadata
-            row.RelativeItem().AlignRight().Column(col =>
-            {
-                string title = _model.DocumentType == "TAX_INVOICE" ? "TAX INVOICE" : "CREDIT NOTE";
-                col.Item().Text(title).FontSize(16).Bold().FontColor(Accent);
-                
-                col.Item().PaddingTop(8).Table(table =>
-                {
-                    table.ColumnsDefinition(c =>
-                    {
-                        c.RelativeColumn();
-                        c.RelativeColumn();
-                    });
-
-                    void AddMetaRow(string label, string value)
-                    {
-                        table.Cell().AlignRight().PaddingRight(8).Text(label).FontSize(8).Medium().FontColor(TextMuted);
-                        table.Cell().AlignRight().Text(value).FontSize(9).SemiBold();
-                    }
-
-                    if (_model.DocumentType == "TAX_INVOICE")
-                    {
-                        AddMetaRow("INVOICE NO.", _model.DocumentNumber);
-                        AddMetaRow("DATE", _model.DocumentDate);
-                    }
-                    else
-                    {
-                        AddMetaRow("CREDIT NOTE NO.", _model.DocumentNumber);
-                        AddMetaRow("DATE", _model.DocumentDate);
-                        AddMetaRow("ORIGINAL INV NO.", _model.OriginalInvoiceNumber);
-                    }
-                    
-                    AddMetaRow("STATE", _model.Company.State);
-                    AddMetaRow("STATE CODE", _model.Company.StateCode);
-                });
-            });
+            row.RelativeItem();
+            row.RelativeItem().AlignCenter()
+               .Text(_m.DocumentType == "TAX_INVOICE" ? "TAX INVOICE" : "CREDIT NOTE")
+               .FontSize(14).Bold();
+            row.RelativeItem().AlignRight()
+               .Text(_copyLabel)
+               .FontSize(7.5f).Italic();
         });
     }
 
-    private void ComposeAddresses(IContainer container)
+    // ── 2. Company + Invoice Metadata ─────────────────────────────────────
+    private void CompanyAndMeta(IContainer c)
     {
-        container.Row(row =>
+        c.BorderBottom(0.75f).BorderColor("#000000").PaddingBottom(4).Row(row =>
         {
-            string billToTitle = _model.DocumentType == "TAX_INVOICE" ? "BILL TO" : "DEBIT TO";
-            
-            // Left Card
-            row.RelativeItem().Border(1).BorderColor(BorderColor).Padding(12).Column(col =>
+            row.RelativeItem(3).Column(col =>
             {
-                col.Item().Text(billToTitle).FontSize(10).SemiBold().FontColor(TextMuted);
-                col.Item().PaddingTop(4).Text(_model.Customer.Name).FontSize(10).Bold();
-                
-                col.Item().PaddingTop(4).Text(t =>
+                col.Item().Text(_m.Company.Name ?? "").FontSize(12).Bold();
+                if (!string.IsNullOrWhiteSpace(RegdOff))
+                    col.Item().PaddingTop(1).Text($"Regd. Off: {RegdOff}").FontSize(7.5f);
+                if (!string.IsNullOrWhiteSpace(SalesOff))
+                    col.Item().Text($"Sales Office: {SalesOff}").FontSize(7.5f);
+                col.Item().PaddingTop(2).DefaultTextStyle(x => x.FontSize(8f)).Text(t =>
                 {
-                    if (!string.IsNullOrEmpty(_model.Customer.Address)) t.Line(_model.Customer.Address);
-                    if (!string.IsNullOrEmpty(_model.Customer.City)) t.Line(_model.Customer.City);
-                });
-                
-                col.Item().PaddingTop(8).Table(table =>
-                {
-                    table.ColumnsDefinition(c => { c.ConstantColumn(60); c.RelativeColumn(); });
-                    
-                    void AddLine(string lbl, string val)
-                    {
-                        table.Cell().Text(lbl).FontSize(8).Medium().FontColor(TextMuted);
-                        table.Cell().Text(val).FontSize(9).Medium();
-                    }
-                    
-                    AddLine("GSTIN:", _model.Customer.GSTIN);
-                    AddLine("STATE:", $"{_model.Customer.State} ({_model.Customer.StateCode})");
+                    if (!string.IsNullOrWhiteSpace(Phone))
+                        t.Span($"Ph. {Phone}   ");
+                    if (!string.IsNullOrWhiteSpace(_m.Company.GSTIN))
+                    { t.Span("GSTIN: ").Bold(); t.Span(_m.Company.GSTIN).Bold(); }
                 });
             });
 
-            row.ConstantItem(20); // Spacer
-
-            // Right Card
-            row.RelativeItem().Border(1).BorderColor(BorderColor).Padding(12).Column(col =>
+            row.RelativeItem(2).Column(col =>
             {
-                col.Item().Text("SHIP TO").FontSize(10).SemiBold().FontColor(TextMuted);
-                col.Item().PaddingTop(4).Text(_model.Supply.Name).FontSize(10).Bold();
-                
-                col.Item().PaddingTop(4).Text(t =>
-                {
-                    if (!string.IsNullOrEmpty(_model.Supply.Address)) t.Line(_model.Supply.Address);
-                    if (!string.IsNullOrEmpty(_model.Supply.City)) t.Line(_model.Supply.City);
-                });
-                
-                col.Item().PaddingTop(8).Table(table =>
-                {
-                    table.ColumnsDefinition(c => { c.ConstantColumn(60); c.RelativeColumn(); });
-                    
-                    void AddLine(string lbl, string val)
-                    {
-                        table.Cell().Text(lbl).FontSize(8).Medium().FontColor(TextMuted);
-                        table.Cell().Text(val).FontSize(9).Medium();
-                    }
-                    
-                    AddLine("GSTIN:", _model.Supply.GSTIN);
-                    AddLine("STATE:", $"{_model.Supply.State} ({_model.Supply.StateCode})");
-                });
-            });
-        });
-    }
+                string numLabel = _m.DocumentType == "TAX_INVOICE" ? "INVOICE NO." : "CREDIT Note No.";
 
-    private void ComposeTransportStrip(IContainer container)
-    {
-        container.Background(HeaderBg).PaddingHorizontal(12).PaddingVertical(8).Row(row =>
-        {
-            void AddDetail(string label, string value)
-            {
-                row.RelativeItem().Column(c =>
-                {
-                    c.Item().Text(label).FontSize(8).Medium().FontColor(TextMuted);
-                    c.Item().Text(value).FontSize(9).SemiBold();
-                });
-            }
-
-            AddDetail("TRANSPORT", _model.Transport);
-            AddDetail("DATE OF SUPPLY", _model.DateOfSupply);
-            AddDetail("PLACE OF SUPPLY", _model.PlaceOfSupply);
-            AddDetail("REVERSE CHARGE", _model.ReverseCharge ? "Yes" : "No");
-        });
-    }
-
-    private void ComposeLineItems(IContainer container)
-    {
-        container.Table(table =>
-        {
-            // Columns
-            table.ColumnsDefinition(columns =>
-            {
-                columns.ConstantColumn(30);   // S.No
-                columns.RelativeColumn(4);    // Description
-                columns.RelativeColumn(2);    // Fit/Design
-                columns.RelativeColumn(1.5f); // Size
-                columns.RelativeColumn(1.5f); // HSN
-                columns.RelativeColumn(1.5f); // QTY
-                columns.RelativeColumn(1.2f); // UOM
-                columns.RelativeColumn(2);    // Rate
-                columns.RelativeColumn(2.5f); // Amount
-            });
-
-            // Header
-            table.Header(header =>
-            {
-                IContainer HeaderCell() => header.Cell().Background(HeaderBg).Padding(8);
-
-                HeaderCell().AlignCenter().Text("S.N.").FontSize(9).SemiBold().FontColor(TextMuted);
-                HeaderCell().AlignLeft().Text("DESCRIPTION").FontSize(9).SemiBold().FontColor(TextMuted);
-                HeaderCell().AlignLeft().Text(_model.ProductAttributeLabel.ToUpper()).FontSize(9).SemiBold().FontColor(TextMuted);
-                HeaderCell().AlignCenter().Text("SIZE").FontSize(9).SemiBold().FontColor(TextMuted);
-                HeaderCell().AlignCenter().Text("HSN").FontSize(9).SemiBold().FontColor(TextMuted);
-                HeaderCell().AlignRight().Text("QTY").FontSize(9).SemiBold().FontColor(TextMuted);
-                HeaderCell().AlignCenter().Text("UOM").FontSize(9).SemiBold().FontColor(TextMuted);
-                HeaderCell().AlignRight().Text("RATE").FontSize(9).SemiBold().FontColor(TextMuted);
-                HeaderCell().AlignRight().Text("AMOUNT").FontSize(9).SemiBold().FontColor(TextMuted);
-            });
-
-            // Rows
-            var i = 1;
-            foreach (var item in _model.Items)
-            {
-                IContainer Cell() => table.Cell().BorderBottom(1).BorderColor(BorderColor).PaddingVertical(8).PaddingHorizontal(4);
-
-                Cell().AlignCenter().Text(i++.ToString());
-                Cell().AlignLeft().Text(item.ProductDescription);
-                Cell().AlignLeft().Text(item.ProductAttribute);
-                Cell().AlignCenter().Text(item.Size);
-                Cell().AlignCenter().Text(item.HSN);
-                Cell().AlignRight().Text(item.Quantity.ToString("0.##"));
-                Cell().AlignCenter().Text(item.UOM).FontColor(TextMuted);
-                Cell().AlignRight().Text(item.Rate.ToString("F2"));
-                Cell().AlignRight().Text(item.Amount.ToString("F2")).SemiBold();
-            }
-        });
-    }
-
-    private void ComposeSummaryAndBank(IContainer container)
-    {
-        container.Row(row =>
-        {
-            // Left: 60% Bank Details & T&C
-            row.RelativeItem(6).Column(col =>
-            {
-                col.Spacing(16);
-
-                // Bank Info Card
-                col.Item().Border(1).BorderColor(BorderColor).Padding(12).Column(c =>
-                {
-                    c.Item().Text("BANK DETAILS").FontSize(10).SemiBold().FontColor(TextMuted);
-                    c.Item().PaddingTop(8).Table(t =>
-                    {
-                        t.ColumnsDefinition(cd => { cd.ConstantColumn(80); cd.RelativeColumn(); });
-
-                        void AddRow(string lbl, string val)
-                        {
-                            t.Cell().PaddingBottom(4).Text(lbl).FontSize(8).Medium().FontColor(TextMuted);
-                            t.Cell().PaddingBottom(4).Text(val).FontSize(9).SemiBold();
-                        }
-
-                        AddRow("BANK NAME:", _model.Company.BankName);
-                        AddRow("BRANCH:", _model.Company.BankBranch);
-                        AddRow("A/C NUMBER:", _model.Company.BankAccount);
-                        AddRow("IFSC CODE:", _model.Company.IFSC);
-                    });
-                });
-
-                // T&C
-                col.Item().Column(c =>
-                {
-                    c.Item().Text("TERMS & CONDITIONS").FontSize(9).SemiBold().FontColor(TextMuted);
-                    string tc = string.IsNullOrEmpty(_model.Company.TermsAndConditions) 
-                        ? "1. Payment will be accepted by Cross Cheque or Order Draft only.\n2. Goods once sold will not be taken back.\n3. Payment strictly within 30 days." 
-                        : _model.Company.TermsAndConditions;
-                    c.Item().PaddingTop(4).Text(tc).FontSize(8).FontColor(TextMuted);
-                });
-            });
-
-            row.ConstantItem(20);
-
-            // Right: 40% Calculations
-            row.RelativeItem(4).Column(col =>
-            {
-                col.Spacing(8);
-
-                void AddCalcRow(string label, decimal amount, bool isBold = false, bool isTotal = false)
+                void MRow(string lbl, string val, bool boldVal = false)
                 {
                     col.Item().Row(r =>
                     {
-                        var lbl = r.RelativeItem().Text(label);
-                        var amt = r.ConstantItem(90).AlignRight().Text(amount.ToString("F2"));
+                        r.ConstantItem(88).AlignRight().Text(lbl + " :").FontSize(8f);
+                        r.ConstantItem(5);
+                        var vt = r.RelativeItem().AlignRight().Text(val).FontSize(boldVal ? 10f : 8f);
+                        if (boldVal) vt.Bold();
+                    });
+                }
 
-                        if (isTotal)
+                MRow(numLabel, _m.DocumentNumber, boldVal: true);
+                MRow("DATE",       _m.DocumentDate);
+                if (_m.DocumentType == "CREDIT_NOTE" && !string.IsNullOrWhiteSpace(_m.OriginalInvoiceNumber))
+                    MRow("Original Inv No.", _m.OriginalInvoiceNumber);
+                MRow("State",      _m.Company.State);
+                MRow("State Code", _m.Company.StateCode);
+            });
+        });
+    }
+
+    // ── 3. Bill To / Supply To ────────────────────────────────────────────
+    private void PartiesRow(IContainer c)
+    {
+        string billLabel = _m.DocumentType == "TAX_INVOICE" ? "Bill to party" : "Debit to";
+
+        c.BorderBottom(0.75f).BorderColor("#000000").PaddingBottom(4).Row(row =>
+        {
+            row.RelativeItem().Column(col =>
+            {
+                col.Item().Row(r =>
+                {
+                    r.ConstantItem(68).Text(billLabel + " :").FontSize(8f).Medium();
+                    r.RelativeItem().Text(_m.Customer.Name).FontSize(9.5f).Bold();
+                });
+                col.Item().PaddingLeft(68).Text(_m.Customer.Address).FontSize(8f);
+                col.Item().PaddingLeft(68).PaddingTop(2).Row(r =>
+                {
+                    r.ConstantItem(32).Text("GSTIN").FontSize(8f).Medium();
+                    r.ConstantItem(8).Text(":").FontSize(8f);
+                    r.RelativeItem().Text(_m.Customer.GSTIN).FontSize(8f);
+                });
+                col.Item().PaddingLeft(68).Row(r =>
+                {
+                    r.ConstantItem(32).Text("State").FontSize(8f).Medium();
+                    r.ConstantItem(8).Text(":").FontSize(8f);
+                    r.RelativeItem().Text(_m.Customer.State).FontSize(8f);
+                    r.ConstantItem(55).Text("State Code:").FontSize(8f).Medium();
+                    r.ConstantItem(20).Text(_m.Customer.StateCode).FontSize(8f);
+                });
+            });
+
+            row.ConstantItem(1).Background("#AAAAAA");
+
+            row.RelativeItem().PaddingLeft(6).Column(col =>
+            {
+                col.Item().Row(r =>
+                {
+                    r.ConstantItem(68).Text("Supply to party").FontSize(8f).Medium();
+                    r.RelativeItem().Text(_m.Supply.Name).FontSize(9.5f).Bold();
+                });
+                col.Item().PaddingLeft(68).Text(_m.Supply.Address).FontSize(8f);
+                col.Item().PaddingLeft(68).PaddingTop(2).Row(r =>
+                {
+                    r.ConstantItem(32).Text("GSTIN").FontSize(8f).Medium();
+                    r.ConstantItem(8).Text(":").FontSize(8f);
+                    r.RelativeItem().Text(_m.Supply.GSTIN).FontSize(8f);
+                });
+                col.Item().PaddingLeft(68).Row(r =>
+                {
+                    r.ConstantItem(32).Text("State").FontSize(8f).Medium();
+                    r.ConstantItem(8).Text(":").FontSize(8f);
+                    r.RelativeItem().Text(_m.Supply.State).FontSize(8f);
+                    r.ConstantItem(55).Text("State Code:").FontSize(8f).Medium();
+                    r.ConstantItem(20).Text(_m.Supply.StateCode).FontSize(8f);
+                });
+            });
+        });
+    }
+
+    // ── 4. Transport strip ────────────────────────────────────────────────
+    private void TransportStrip(IContainer c)
+    {
+        c.BorderBottom(0.75f).BorderColor("#000000").PaddingVertical(4).Row(row =>
+        {
+            void Cell(string label, string value, bool last = false)
+            {
+                row.RelativeItem().Row(r =>
+                {
+                    r.AutoItem().Text(label + ": ").FontSize(8f).Medium();
+                    r.RelativeItem().Text(value).FontSize(8f).Bold();
+                });
+                if (!last) row.ConstantItem(1).Background("#AAAAAA");
+            }
+            Cell("Reverse Charge", _m.ReverseCharge ? "Yes" : "No");
+            Cell("Transport",      _m.Transport);
+            Cell("Date of Supply", _m.DateOfSupply);
+            Cell("Place of Supply", _m.PlaceOfSupply, last: true);
+        });
+    }
+
+    // ── 5. Product table ──────────────────────────────────────────────────
+    private void ProductTable(IContainer c)
+    {
+        // Minimum rows = max(actual items, 6) — enough for visual weight, won't overflow
+        int minRows = Math.Max(_m.Items.Count, 6);
+
+        c.Table(table =>
+        {
+            table.ColumnsDefinition(cd =>
+            {
+                cd.ConstantColumn(30);    // S.No — wide enough for "1" centered
+                cd.RelativeColumn(4.5f);  // Description
+                cd.RelativeColumn(1.6f);  // FIT/DESIGN
+                cd.RelativeColumn(1.4f);  // SIZE
+                cd.RelativeColumn(1.4f);  // HSN
+                cd.RelativeColumn(1.2f);  // QTY
+                cd.RelativeColumn(1.2f);  // UOM
+                cd.RelativeColumn(1.8f);  // Rate
+                cd.RelativeColumn(2.2f);  // Amount — wider so "AMOUNT RS." fits
+            });
+
+            table.Header(h =>
+            {
+                void Hdr(string text, bool right = false, bool left = false)
+                {
+                    var cell = h.Cell()
+                        .Border(0.5f).BorderColor("#000000")
+                        .Background("#F5F5F5")
+                        .PaddingVertical(5).PaddingHorizontal(3);
+                    var tb = right ? cell.AlignRight().Text(text)
+                           : left  ? cell.AlignLeft().Text(text)
+                           :         cell.AlignCenter().Text(text);
+                    tb.FontSize(8f).SemiBold();
+                }
+                Hdr("S.No");
+                Hdr("Product Description", left: true);
+                Hdr(_m.ProductAttributeLabel);
+                Hdr("SIZE");
+                Hdr("HSN");
+                Hdr("QTY");
+                Hdr("UOM");
+                Hdr("Rate", right: true);
+                Hdr("AMOUNT RS.", right: true);
+            });
+
+            int sno = 1;
+            for (int i = 0; i < minRows; i++)
+            {
+                var item    = i < _m.Items.Count ? _m.Items[i] : null;
+                bool isLast = i == minRows - 1;
+                float bw    = isLast ? 0.75f : 0.3f;
+                string bc   = isLast ? "#000000" : "#CCCCCC";
+
+                void DC(string txt, bool right = false, bool left = false, bool bold = false)
+                {
+                    var cell = table.Cell()
+                        .BorderBottom(bw).BorderColor(bc)
+                        .PaddingVertical(6).PaddingHorizontal(2);
+                    var tb = right ? cell.AlignRight().Text(txt)
+                           : left  ? cell.AlignLeft().Text(txt)
+                           :         cell.AlignCenter().Text(txt);
+                    tb.FontSize(8.5f);
+                    if (bold) tb.SemiBold();
+                }
+
+                DC(item != null ? sno++.ToString() : "");
+                table.Cell().BorderBottom(bw).BorderColor(bc)
+                    .PaddingVertical(6).PaddingHorizontal(2)
+                    .AlignLeft().Text(item?.ProductDescription ?? "").FontSize(8.5f);
+                DC(item?.ProductAttribute ?? "");
+                DC(item?.Size ?? "");
+                DC(item?.HSN  ?? "");
+                DC(item != null ? item.Quantity.ToString("0.##") : "");
+                DC(item?.UOM  ?? "");
+                DC(item != null ? item.Rate.ToString("F2")   : "", right: true);
+                DC(item != null ? item.Amount.ToString("F2") : "", right: true, bold: item != null);
+            }
+
+            // Total row
+            decimal tQty = _m.Items.Sum(x => x.Quantity);
+            decimal tAmt = _m.Items.Sum(x => x.Amount);
+
+            table.Cell().ColumnSpan(5)
+                .BorderTop(0.75f).BorderColor("#000000").PaddingVertical(4).PaddingHorizontal(2)
+                .AlignCenter().Text("Total").FontSize(9f).Bold();
+            table.Cell()
+                .BorderTop(0.75f).BorderColor("#000000").PaddingVertical(4).PaddingHorizontal(2)
+                .AlignCenter().Text(tQty.ToString("0.##")).FontSize(9f).Bold();
+            table.Cell().BorderTop(0.75f).BorderColor("#000000").PaddingVertical(4).Text("");
+            table.Cell().BorderTop(0.75f).BorderColor("#000000").PaddingVertical(4).Text("");
+            table.Cell()
+                .BorderTop(0.75f).BorderColor("#000000").PaddingVertical(4).PaddingHorizontal(2)
+                .AlignRight().Text(tAmt.ToString("F2")).FontSize(9f).Bold();
+        });
+    }
+
+    // ── 6. GST table + Amounts summary ────────────────────────────────────
+    private void GstAndSummary(IContainer c)
+    {
+        c.Row(row =>
+        {
+            // GST table — left ~55%
+            row.RelativeItem(55).Table(t =>
+            {
+                t.ColumnsDefinition(cd =>
+                {
+                    cd.RelativeColumn(2.2f);
+                    cd.RelativeColumn(1.1f); cd.RelativeColumn(1.6f);
+                    cd.RelativeColumn(1.1f); cd.RelativeColumn(1.6f);
+                    cd.RelativeColumn(1.1f); cd.RelativeColumn(1.6f);
+                });
+
+                void GH(string txt, int span = 1)
+                {
+                    t.Cell().ColumnSpan((uint)span)
+                        .Border(0.5f).BorderColor("#000000").Background("#F5F5F5")
+                        .Padding(3).AlignCenter().Text(txt).FontSize(8f).SemiBold();
+                }
+
+                GH("TAX HEAD"); GH("CGST", 2); GH("SGST", 2); GH("IGST", 2);
+                GH(""); GH("%"); GH("Amount"); GH("%"); GH("Amount"); GH("%"); GH("Amount");
+
+                decimal gstPct = _m.IGST > 0 ? _m.IgstRate : (_m.CgstRate + _m.SgstRate);
+                string Fmt(decimal v) => v == 0 ? "" : v.ToString("0.##");
+
+                t.Cell().Border(0.5f).BorderColor("#000000").Padding(3)
+                    .Text($"G.S.T {gstPct:0.#}%").FontSize(8.5f);
+                t.Cell().Border(0.5f).BorderColor("#000000").Padding(3).AlignCenter()
+                    .Text(Fmt(_m.CgstRate)).FontSize(8.5f);
+                t.Cell().Border(0.5f).BorderColor("#000000").Padding(3).AlignRight()
+                    .Text(_m.CGST == 0 ? "" : _m.CGST.ToString("F2")).FontSize(8.5f);
+                t.Cell().Border(0.5f).BorderColor("#000000").Padding(3).AlignCenter()
+                    .Text(Fmt(_m.SgstRate)).FontSize(8.5f);
+                t.Cell().Border(0.5f).BorderColor("#000000").Padding(3).AlignRight()
+                    .Text(_m.SGST == 0 ? "" : _m.SGST.ToString("F2")).FontSize(8.5f);
+                t.Cell().Border(0.5f).BorderColor("#000000").Padding(3).AlignCenter()
+                    .Text(Fmt(_m.IgstRate)).FontSize(8.5f);
+                t.Cell().Border(0.5f).BorderColor("#000000").Padding(3).AlignRight()
+                    .Text(_m.IGST == 0 ? "" : _m.IGST.ToString("F2")).FontSize(8.5f);
+            });
+
+            row.ConstantItem(8);
+
+            // Amounts — right ~45%
+            row.RelativeItem(45).Column(col =>
+            {
+                void AR(string lbl, string val, bool bold = false, bool border = false)
+                {
+                    col.Item().Row(r =>
+                    {
+                        if (border)
                         {
-                            lbl.FontSize(12).Bold().FontColor(Accent);
-                            amt.FontSize(12).Bold().FontColor(Accent);
-                        }
-                        else if (isBold)
-                        {
-                            lbl.SemiBold();
-                            amt.SemiBold();
+                            r.RelativeItem().BorderTop(0.75f).BorderColor("#000000")
+                                .PaddingTop(2).Text(lbl).FontSize(bold ? 9f : 8.5f).Bold();
+                            r.ConstantItem(75).BorderTop(0.75f).BorderColor("#000000")
+                                .PaddingTop(2).AlignRight().Text(val).FontSize(bold ? 9f : 8.5f).Bold();
                         }
                         else
                         {
-                            lbl.Medium().FontColor(TextMuted);
+                            var lb = r.RelativeItem().Text(lbl).FontSize(8.5f);
+                            var vl = r.ConstantItem(75).AlignRight().Text(val).FontSize(8.5f);
+                            if (bold) { lb.Bold(); vl.Bold(); }
                         }
                     });
                 }
 
-                AddCalcRow("Gross Amount", _model.GrossAmount);
-                if (_model.Discount > 0) AddCalcRow("Discount", -_model.Discount);
-                
-                col.Item().LineHorizontal(1).LineColor(BorderColor);
-                AddCalcRow("Taxable Amount", _model.TaxableAmount, true);
-                
-                if (_model.CGST > 0) AddCalcRow($"CGST ({_model.CgstRate:0.#}%)", _model.CGST);
-                if (_model.SGST > 0) AddCalcRow($"SGST ({_model.SgstRate:0.#}%)", _model.SGST);
-                if (_model.IGST > 0) AddCalcRow($"IGST ({_model.IgstRate:0.#}%)", _model.IGST);
-                if (_model.RoundOff != 0) AddCalcRow("Round Off", _model.RoundOff);
+                decimal gstTotal = _m.CGST + _m.SGST + _m.IGST;
+                decimal gstPct   = _m.IGST > 0 ? _m.IgstRate : (_m.CgstRate + _m.SgstRate);
 
-                col.Item().PaddingTop(8).Background(HeaderBg).Padding(12).Row(r =>
+                AR("Discount",        _m.Discount == 0 ? "0.00" : _m.Discount.ToString("F2"));
+                AR("Taxable Amount",  _m.TaxableAmount.ToString("F2"));
+                AR($"GST {gstPct:0.#}%", gstTotal.ToString("F2"));
+                AR("Round Off",       _m.RoundOff.ToString("F2"));
+                AR("NET AMOUNT (Rs.)", _m.NetAmount.ToString("F2"), bold: true, border: true);
+            });
+        });
+    }
+
+    // ── 7. Rupees in words ────────────────────────────────────────────────
+    private void AmountInWords(IContainer c)
+    {
+        c.BorderTop(0.75f).BorderColor("#000000")
+         .BorderBottom(0.75f).BorderColor("#000000")
+         .PaddingVertical(3).Row(row =>
+         {
+             row.AutoItem().Text("Rupees in words :").FontSize(8.5f).Medium();
+             row.ConstantItem(5);
+             row.RelativeItem()
+                .Text(NumberToWordsConverter.ConvertAmount(_m.NetAmount))
+                .FontSize(8.5f).SemiBold();
+         });
+    }
+
+    // ── 8. Bank + Terms | Signature ───────────────────────────────────────
+    private void BottomSection(IContainer c)
+    {
+        c.Row(row =>
+        {
+            // Left: Bank + Terms
+            row.RelativeItem(3).Column(col =>
+            {
+                col.Item().Text("Bank Details").FontSize(8.5f).SemiBold();
+                col.Item().PaddingTop(2).Table(t =>
                 {
-                    r.RelativeItem().Text("NET AMOUNT").FontSize(12).Bold().FontColor(Accent);
-                    r.ConstantItem(120).AlignRight().Text($"₹ {_model.NetAmount:F2}").FontSize(12).Bold().FontColor(Accent);
-                });
-                
-                col.Item().Text(t =>
-                {
-                    t.Span("Amount in words: ").Medium().FontColor(TextMuted).FontSize(8);
-                    t.Span(NumberToWordsConverter.ConvertAmount(_model.NetAmount)).SemiBold().FontSize(8);
+                    t.ColumnsDefinition(cd => { cd.ConstantColumn(55); cd.RelativeColumn(); });
+                    void BR(string l, string v)
+                    {
+                        t.Cell().PaddingBottom(1).Text(l).FontSize(8.5f);
+                        t.Cell().PaddingBottom(1).Text(v).FontSize(8.5f).SemiBold();
+                    }
+                    BR("Bank Name :",  _m.Company.BankName);
+                    BR("Bank A/C :",   _m.Company.BankAccount);
+                    BR("Bank IFSC :",  _m.Company.IFSC);
+                    if (!string.IsNullOrWhiteSpace(_m.Company.BankBranch))
+                        BR("Branch :", _m.Company.BankBranch);
                 });
 
-                // Signature Box
-                col.Item().PaddingTop(30).Column(c =>
+                col.Item().PaddingTop(5).Text("Terms & conditions :").FontSize(8.5f).SemiBold();
+                string tc = string.IsNullOrWhiteSpace(_m.Company.TermsAndConditions)
+                    ? "* Payment of will be accepted by Cross Cheque or Order Draft only.\n* Goods once sold will not be taken back.* Payment strictly within 30 days."
+                    : _m.Company.TermsAndConditions;
+                col.Item().PaddingTop(1).Text(tc).FontSize(8f);
+            });
+
+            // Thin rule
+            row.ConstantItem(1).Background("#AAAAAA");
+
+            // Right: Signature
+            row.RelativeItem(2).PaddingLeft(8).Column(col =>
+            {
+                col.Item().AlignRight()
+                   .Text("Certified that the particulars given\nabove are true and correct.")
+                   .FontSize(7.5f).Italic();
+                col.Item().PaddingTop(4).AlignRight()
+                   .Text($"For {_m.Company.Name}").FontSize(9.5f).Bold();
+                col.Item().PaddingTop(28).AlignRight()
+                   .Text("Authorised Signatory").FontSize(8.5f);
+                col.Item().PaddingTop(8).Row(r =>
                 {
-                    c.Item().AlignRight().Text($"For {_model.Company.Name}").FontSize(9).Bold();
-                    c.Item().PaddingTop(50).AlignRight().Text("Authorised Signatory").FontSize(9).Medium().FontColor(TextMuted);
+                    r.RelativeItem().AlignCenter()
+                        .Text("Subject to Mumbai Jurisdiction").FontSize(7.5f).Italic();
+                    r.AutoItem().Text("E.& O.E.").FontSize(7.5f);
                 });
             });
         });

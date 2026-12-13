@@ -8,6 +8,7 @@ using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
 using InvoicePro.Models;
 using InvoicePro.Services;
+using InvoicePro.Utils;
 using InvoicePro.ViewModels;
 using QuestPDF.Fluent;
 
@@ -45,7 +46,7 @@ public partial class NewBillView : UserControl
             await Task.Run(() =>
             {
                 var pdfPath = GenerateA4InvoicePdf(vm);
-                Process.Start(new ProcessStartInfo(pdfPath) { UseShellExecute = true });
+                PdfLauncher.Open(pdfPath);
             });
             vm.StatusText = "Ready";
             NavigationService.SetStatus?.Invoke($"Invoice {vm.InvoiceNumber} printed.");
@@ -99,7 +100,7 @@ public partial class NewBillView : UserControl
         {
             DocumentType   = "TAX_INVOICE",
             DocumentNumber = vm.InvoiceNumber,
-            DocumentDate   = vm.InvoiceDate.DateTime.ToString("dd-MMM-yyyy"),
+            DocumentDate   = vm.InvoiceDate.DateTime.ToString("dd/MM/yyyy"),
             Company = new Company
             {
                 Name             = company.CompanyName,
@@ -130,7 +131,7 @@ public partial class NewBillView : UserControl
             },
             Transport            = vm.TransportName,
             ReverseCharge        = vm.ReverseCharge.Equals("Yes", StringComparison.OrdinalIgnoreCase),
-            DateOfSupply         = vm.DateOfSupply.DateTime.ToString("dd-MMM-yyyy"),
+            DateOfSupply         = vm.DateOfSupply.DateTime.ToString("dd/MM/yyyy"),
             PlaceOfSupply        = vm.PlaceOfSupply,
             ProductAttributeLabel = "FIT",
             GrossAmount          = vm.SubTotal,

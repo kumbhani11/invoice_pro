@@ -37,6 +37,10 @@
         <Setter Property="BorderBrush" Value="#C7D1DE"/>
         <Setter Property="BorderThickness" Value="0,0,1,1"/>
     </Style>
+    <Style Selector="DataGrid#ItemsGrid DataGridColumnHeader TextBlock">
+        <Setter Property="TextTrimming" Value="None"/>
+        <Setter Property="TextWrapping" Value="NoWrap"/>
+    </Style>
     <Style Selector="DataGrid#ItemsGrid DataGridRow:nth-child(even)">
         <Setter Property="Background" Value="#F7F9FC"/>
     </Style>
@@ -806,7 +810,7 @@
 
       <Border Grid.Row="6" Background="#FFFFFF" BorderBrush="#CBD3DF" BorderThickness="1,1,0,0" Padding="10,0" Height="34">
         <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto">
-          <TextBlock Grid.Column="0" Text="Ready" FontSize="12" Foreground="#536176" VerticalAlignment="Center" Margin="0,0,8,0"/>
+          <TextBlock Grid.Column="0" Text="{Binding StatusText}" FontSize="12" Foreground="{Binding StatusColor}" VerticalAlignment="Center" Margin="0,0,8,0"/>
           <TextBlock Grid.Column="1" Text="{Binding CompanyName}" FontSize="12" FontWeight="Bold" Foreground="#17243B" VerticalAlignment="Center" Margin="0,0,8,0"/>
           <Button Grid.Column="2" Name="SwitchCompanyBtn" Content="Switch" Height="22" Padding="10,0" FontSize="11" Command="{Binding SwitchCompanyCommand}" AutomationProperties.Name="Switch Company" Margin="0,0,8,0"/>
           <TextBlock Grid.Column="3" Text="Printing automatically saves the invoice." FontSize="11" Foreground="#536176" VerticalAlignment="Center" Margin="0,0,8,0"/>

@@ -4,7 +4,6 @@ using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
-using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -25,6 +24,7 @@ public partial class CreditNoteViewModel : ViewModelBase
     private decimal _cgst, _sgst, _igst, _roundOff;
     private bool _suppressNumberChange;
     private bool _dateOfSupplyWasInitialized;
+    private int _editingCreditNoteId; // 0 = new, >0 = editing existing
 
     // ── Company & Customer ────────────────────────────────────────────────
     [ObservableProperty] private CompanyProfile _selectedCompany = new();
@@ -54,7 +54,7 @@ public partial class CreditNoteViewModel : ViewModelBase
     [ObservableProperty] private string _supplyToStateCode = string.Empty;
 
     // ── Credit note header ────────────────────────────────────────────────
-    [ObservableProperty] private string _invoiceNumber    = $"CN-{DateTime.Now:yyMMddHHmmss}";
+    [ObservableProperty] private string _invoiceNumber    = string.Empty;
     [ObservableProperty] private DateTimeOffset _invoiceDate = DateTimeOffset.Now;
     [ObservableProperty] private string _invoiceState     = string.Empty;
     [ObservableProperty] private string _invoiceStateCode = string.Empty;
@@ -72,6 +72,12 @@ public partial class CreditNoteViewModel : ViewModelBase
     [ObservableProperty] private bool _isInterState;
     [ObservableProperty] private string _statusText = "Ready";
     [ObservableProperty] private bool _isPrinting;
+
+    // Red for errors, grey for normal
+    public string StatusColor => StatusText.StartsWith("Credit note '") || StatusText.StartsWith("Error") || StatusText.StartsWith("Add at")
+        ? "#DC2626" : "#536176";
+
+    partial void OnStatusTextChanged(string value) => OnPropertyChanged(nameof(StatusColor));
 
     public string[] ReverseChargeOptions { get; } = { "No", "Yes" };
 
@@ -197,23 +203,8 @@ public partial class CreditNoteViewModel : ViewModelBase
                 InvoiceDate      = DateTimeOffset.Now;
                 InvoiceDateOnly  = InvoiceDate.DateTime;
 
-                // CN- prefix + next number from CreditNotes table
-                try
-                {
-                    var prefixSetting = await db.ApplicationSettings.AsNoTracking()
-                        .FirstOrDefaultAsync(s => s.Key == "CreditNotePrefix");
-                    string prefix = !string.IsNullOrWhiteSpace(prefixSetting?.Value)
-                        ? prefixSetting.Value.Trim().ToUpperInvariant()
-                        : "CN";
-
-                    var last = await db.CreditNotes.AsNoTracking()
-                        .OrderByDescending(c => c.Id).FirstOrDefaultAsync();
-                    var next = (last?.Id ?? 0) + 1;
-                    _suppressNumberChange = true;
-                    InvoiceNumber = $"{prefix}-{next}";
-                    _suppressNumberChange = false;
-                }
-                catch { }
+                // Leave CN number blank — user enters manually
+                // (duplicate check at save time)
 
                 PreviewCompanyName = company.Name;
                 SelectedCompany = new CompanyProfile
@@ -340,26 +331,12 @@ public partial class CreditNoteViewModel : ViewModelBase
     {
         if (_suppressNumberChange) return;
         if (string.IsNullOrWhiteSpace(value)) return;
-        var txt = value.Trim();
-        var parts = txt.Split(',');
-        var normalized = new System.Collections.Generic.List<string>();
-        var pattern = new Regex("^([A-Za-z]+)-(\\d+)$");
-        foreach (var p in parts)
-        {
-            var m = pattern.Match(p.Trim());
-            if (m.Success)
-                normalized.Add($"{m.Groups[1].Value.ToUpperInvariant()}-{m.Groups[2].Value}");
-            else
-            {
-                NavigationService.SetStatus?.Invoke("Credit note number should be like CN-1 or CN-1, CN-2");
-                return;
-            }
-        }
-        var result = string.Join(", ", normalized);
-        if (result != value)
+
+        var upper = value.ToUpperInvariant();
+        if (upper != value)
         {
             _suppressNumberChange = true;
-            InvoiceNumber = result;
+            InvoiceNumber = upper;
             _suppressNumberChange = false;
         }
     }
@@ -457,7 +434,7 @@ public partial class CreditNoteViewModel : ViewModelBase
     [RelayCommand(CanExecute = nameof(CanPrint))]
     private async Task PrintAsync()
     {
-        if (!ValidateForPrint()) return;
+        if (!await ValidateForPrint()) return;
         IsPrinting = true;
         PrintCommand.NotifyCanExecuteChanged();
         try
@@ -479,11 +456,23 @@ public partial class CreditNoteViewModel : ViewModelBase
 
     private bool CanPrint() => !IsPrinting;
 
-    private bool ValidateForPrint()
+    private async Task<bool> ValidateForPrint()
     {
         var filled = InvoiceItems.Where(r => r.Rate > 0 || !string.IsNullOrWhiteSpace(r.ProductDescription)).ToList();
         if (filled.Count == 0) { StatusText = "Add at least one product row before printing."; return false; }
         if (string.IsNullOrWhiteSpace(InvoiceNumber)) { StatusText = "Credit note number is required."; return false; }
+        try
+        {
+            using var db = new BillingDbContext();
+            var dup = await db.CreditNotes.AsNoTracking()
+                .FirstOrDefaultAsync(c => c.CreditNoteNumber == InvoiceNumber.Trim());
+            if (dup != null && dup.Id != _editingCreditNoteId)
+            {
+                StatusText = $"Credit note '{InvoiceNumber}' already exists. Use a different number.";
+                return false;
+            }
+        }
+        catch { }
         return true;
     }
 
@@ -621,6 +610,7 @@ public partial class CreditNoteViewModel : ViewModelBase
         _suppressNumberChange = true;
         InvoiceNumber = full.CreditNoteNumber;
         _suppressNumberChange = false;
+        _editingCreditNoteId = full.Id;
 
         var d = new DateTimeOffset(full.CreditNoteDate);
         InvoiceDate = d; InvoiceDateOnly = full.CreditNoteDate;
@@ -690,6 +680,7 @@ public partial class CreditNoteViewModel : ViewModelBase
     private async Task ClearForm()
     {
         _dateOfSupplyWasInitialized = false;
+        _editingCreditNoteId = 0;
         SelectedCustomer    = null;
         DiscountPercent     = 0; DiscountPercentText = "0"; DiscountAmount = 0;
         GstPercentage       = 5m;
@@ -706,20 +697,9 @@ public partial class CreditNoteViewModel : ViewModelBase
         PlaceOfSupply       = string.Empty;
         OriginalInvNo       = string.Empty;
         StatusText          = "Ready";
-
-        try
-        {
-            using var db = new BillingDbContext();
-            var prefixSetting = await db.ApplicationSettings.AsNoTracking()
-                .FirstOrDefaultAsync(s => s.Key == "CreditNotePrefix");
-            string prefix = !string.IsNullOrWhiteSpace(prefixSetting?.Value)
-                ? prefixSetting.Value.Trim().ToUpperInvariant() : "CN";
-            var last = await db.CreditNotes.AsNoTracking().OrderByDescending(c => c.Id).FirstOrDefaultAsync();
-            var next = (last?.Id ?? 0) + 1;
-            _suppressNumberChange = true;
-            InvoiceNumber = $"{prefix}-{next}";
-            _suppressNumberChange = false;
-        }
-        catch { InvoiceNumber = $"CN-{DateTime.Now:yyMMddHHmmss}"; }
+        _suppressNumberChange = true;
+        InvoiceNumber = string.Empty;
+        _suppressNumberChange = false;
+        await Task.CompletedTask;
     }
 }

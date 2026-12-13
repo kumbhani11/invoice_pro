@@ -86,6 +86,9 @@ public partial class CompanySelectionViewModel : ViewModelBase
                 await db.EnsureHsnColumnAsync();
                 Log("EnsureHsnColumnAsync done");
 
+                await db.EnsureCreditNoteTablesAsync();
+                Log("EnsureCreditNoteTablesAsync done");
+
                 var company = await db.Companies.FirstOrDefaultAsync();
                 Log($"Company from DB: {company?.Name ?? "NULL"}");
                 var profile = DummyDataStore.GetCompanyProfile(companyName);

@@ -5,7 +5,6 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Globalization;
-using System.Text.RegularExpressions;
 using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -26,6 +25,7 @@ public partial class NewBillViewModel : ViewModelBase
     private decimal _cgst, _sgst, _igst, _roundOff;
     private bool _suppressInvoiceNumberChange;
     private bool _dateOfSupplyWasInitialized;
+    private int _editingInvoiceId; // 0 = new invoice, >0 = editing existing
 
     // ── Company & Customer ────────────────────────────────────────────────
     [ObservableProperty] private CompanyProfile _selectedCompany = new();
@@ -55,7 +55,7 @@ public partial class NewBillViewModel : ViewModelBase
     [ObservableProperty] private string _supplyToStateCode = string.Empty;
 
     // ── Invoice info ──────────────────────────────────────────────────────
-    [ObservableProperty] private string _invoiceNumber   = $"INV-{DateTime.Now:yyMMddHHmmss}";
+    [ObservableProperty] private string _invoiceNumber    = string.Empty;
     [ObservableProperty] private DateTimeOffset _invoiceDate = DateTimeOffset.Now;
     [ObservableProperty] private string _invoiceState     = string.Empty;
     [ObservableProperty] private string _invoiceStateCode = string.Empty;
@@ -77,6 +77,12 @@ public partial class NewBillViewModel : ViewModelBase
 
     // ── Status text shown in the bottom bar ──────────────────────────────
     [ObservableProperty] private string _statusText = "Ready";
+
+    // Red for errors/warnings, grey for normal status
+    public string StatusColor => StatusText.StartsWith("Invoice") || StatusText.StartsWith("Error") || StatusText.StartsWith("Add at")
+        ? "#DC2626" : "#536176";
+
+    partial void OnStatusTextChanged(string value) => OnPropertyChanged(nameof(StatusColor));
 
     // ── Print busy guard ─────────────────────────────────────────────────
     [ObservableProperty] private bool _isPrinting;
@@ -223,21 +229,8 @@ public partial class NewBillViewModel : ViewModelBase
                 InvoiceDate      = DateTimeOffset.Now;
                 InvoiceDateOnly  = InvoiceDate.DateTime;
 
-                // Invoice prefix + last invoice number — same DB connection
-                try
-                {
-                    var prefixSetting = await db.ApplicationSettings.AsNoTracking().FirstOrDefaultAsync(s => s.Key == "InvoicePrefix");
-                    string prefix = !string.IsNullOrWhiteSpace(prefixSetting?.Value)
-                        ? prefixSetting.Value.Trim().ToUpperInvariant()
-                        : (!string.IsNullOrWhiteSpace(company.Name) ? company.Name[0].ToString().ToUpperInvariant() : "INV");
-
-                    var lastInvoice = await db.Invoices.AsNoTracking().OrderByDescending(i => i.Id).FirstOrDefaultAsync();
-                    var nextNumber = (lastInvoice?.Id ?? 0) + 1;
-                    _suppressInvoiceNumberChange = true;
-                    InvoiceNumber = $"{prefix}-{nextNumber}";
-                    _suppressInvoiceNumberChange = false;
-                }
-                catch { /* ignore settings fetch failures */ }
+                // Leave InvoiceNumber blank — user enters their own number manually
+                // (duplicate check happens at save time)
 
                 PreviewCompanyName = company.Name;
                 SelectedCompany = new CompanyProfile
@@ -405,37 +398,18 @@ public partial class NewBillViewModel : ViewModelBase
             DateOfSupplyString = formatted;
     }
 
-    // Validate and normalize invoice number format like "H-425" or comma-separated "H-425, A-876"
+    // Validate and normalize invoice number — uppercase, no-duplicate check on save
     partial void OnInvoiceNumberChanged(string value)
     {
         if (_suppressInvoiceNumberChange) return;
         if (string.IsNullOrWhiteSpace(value)) return;
-        var txt = value.Trim();
-        var parts = txt.Split(',');
-        var normalizedParts = new System.Collections.Generic.List<string>();
-        var pattern = new Regex("^([A-Za-z]+)-(\\d+)$");
-        foreach (var p in parts)
-        {
-            var t = p.Trim();
-            var m = pattern.Match(t);
-            if (m.Success)
-            {
-                var letters = m.Groups[1].Value.ToUpperInvariant();
-                var numbers = m.Groups[2].Value;
-                normalizedParts.Add($"{letters}-{numbers}");
-            }
-            else
-            {
-                NavigationService.SetStatus?.Invoke("Invoice number should be like H-425 or multiple: H-425, A-876");
-                return;
-            }
-        }
 
-        var normalized = string.Join(", ", normalizedParts);
-        if (normalized != value)
+        // Just uppercase the value — no format restriction
+        var upper = value.ToUpperInvariant();
+        if (upper != value)
         {
             _suppressInvoiceNumberChange = true;
-            InvoiceNumber = normalized; // reassign to normalized form
+            InvoiceNumber = upper;
             _suppressInvoiceNumberChange = false;
         }
     }
@@ -552,7 +526,7 @@ public partial class NewBillViewModel : ViewModelBase
     [RelayCommand(CanExecute = nameof(CanPrint))]
     private async Task PrintAsync()
     {
-        if (!ValidateForPrint()) return;
+        if (!await ValidateForPrint()) return;
         IsPrinting = true;
         PrintCommand.NotifyCanExecuteChanged();
         try
@@ -578,7 +552,7 @@ public partial class NewBillViewModel : ViewModelBase
 
     private bool CanPrint() => !IsPrinting;
 
-    private bool ValidateForPrint()
+    private async Task<bool> ValidateForPrint()
     {
         var filled = InvoiceItems.Where(r => r.Rate > 0 || !string.IsNullOrWhiteSpace(r.ProductDescription)).ToList();
         if (filled.Count == 0)
@@ -591,6 +565,19 @@ public partial class NewBillViewModel : ViewModelBase
             StatusText = "Invoice number is required.";
             return false;
         }
+        // Duplicate check — block if another invoice already has this number
+        try
+        {
+            using var db = new BillingDbContext();
+            var dup = await db.Invoices.AsNoTracking()
+                .FirstOrDefaultAsync(i => i.InvoiceNumber == InvoiceNumber.Trim());
+            if (dup != null && dup.Id != _editingInvoiceId)
+            {
+                StatusText = $"Invoice number '{InvoiceNumber}' already exists. Use a different number.";
+                return false;
+            }
+        }
+        catch { /* ignore DB errors during validation */ }
         return true;
     }
 
@@ -782,6 +769,7 @@ public partial class NewBillViewModel : ViewModelBase
         _suppressInvoiceNumberChange = true;
         InvoiceNumber = full.InvoiceNumber;
         _suppressInvoiceNumberChange = false;
+        _editingInvoiceId = full.Id;
 
         var invDate = new DateTimeOffset(full.InvoiceDate);
         InvoiceDate       = invDate;
@@ -880,6 +868,7 @@ public partial class NewBillViewModel : ViewModelBase
     private async Task ClearForm()
     {
         _dateOfSupplyWasInitialized = false;
+        _editingInvoiceId = 0;
         SelectedCustomer = null;
         DiscountPercent     = 0;
         DiscountPercentText = "0";
@@ -898,23 +887,9 @@ public partial class NewBillViewModel : ViewModelBase
         PlaceOfSupply    = "Mumbai";
         StatusText       = "Ready";
 
-        // Fetch the next invoice number from DB (same logic as initial load)
-        try
-        {
-            using var db = new BillingDbContext();
-            var prefixSetting = await db.ApplicationSettings.AsNoTracking().FirstOrDefaultAsync(s => s.Key == "InvoicePrefix");
-            string prefix = !string.IsNullOrWhiteSpace(prefixSetting?.Value)
-                ? prefixSetting.Value.Trim().ToUpperInvariant()
-                : (!string.IsNullOrWhiteSpace(CompanyName) ? CompanyName[0].ToString().ToUpperInvariant() : "INV");
-            var lastInvoice = await db.Invoices.AsNoTracking().OrderByDescending(i => i.Id).FirstOrDefaultAsync();
-            var nextNumber = (lastInvoice?.Id ?? 0) + 1;
-            _suppressInvoiceNumberChange = true;
-            InvoiceNumber = $"{prefix}-{nextNumber}";
-            _suppressInvoiceNumberChange = false;
-        }
-        catch
-        {
-            InvoiceNumber = $"INV-{DateTime.Now:yyMMddHHmmss}";
-        }
+        // Leave invoice number blank — user enters their own
+        _suppressInvoiceNumberChange = true;
+        InvoiceNumber = string.Empty;
+        _suppressInvoiceNumberChange = false;
     }
 }

@@ -28,12 +28,16 @@ public partial class CustomersViewModel : ViewModelBase
     private async Task LoadCustomersAsync()
     {
         using var db = new BillingDbContext();
-        // Use AsNoTracking for read-only queries to reduce EF Core change-tracking overhead
         var query = db.Customers.AsNoTracking().AsQueryable();
         
         if (!string.IsNullOrWhiteSpace(SearchText))
         {
-            query = query.Where(c => c.Name.Contains(SearchText) || c.GSTIN.Contains(SearchText) || c.Phone.Contains(SearchText));
+            query = query.Where(c =>
+                c.Name.Contains(SearchText) ||
+                c.GSTIN.Contains(SearchText) ||
+                c.Phone.Contains(SearchText) ||
+                c.State.Contains(SearchText) ||
+                c.Address.Contains(SearchText));
         }
             
         CustomersList = new ObservableCollection<Customer>(await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ToListAsync(query));
@@ -58,31 +62,13 @@ public partial class CustomersViewModel : ViewModelBase
         
         CurrentCustomer = new Customer
         {
-            Id = SelectedCustomer.Id,
-            Name = SelectedCustomer.Name,
-            GSTIN = SelectedCustomer.GSTIN,
-            Phone = SelectedCustomer.Phone,
-            Address = SelectedCustomer.Address,
-            State = SelectedCustomer.State,
+            Id        = SelectedCustomer.Id,
+            Name      = SelectedCustomer.Name,
+            GSTIN     = SelectedCustomer.GSTIN,
+            Phone     = SelectedCustomer.Phone,
+            Address   = SelectedCustomer.Address,
+            State     = SelectedCustomer.State,
             StateCode = SelectedCustomer.StateCode
-        };
-        IsEditing = true;
-    }
-
-    [RelayCommand]
-    private void EditCustomer(Customer? customer)
-    {
-        if (customer == null) return;
-
-        CurrentCustomer = new Customer
-        {
-            Id = customer.Id,
-            Name = customer.Name,
-            GSTIN = customer.GSTIN,
-            Phone = customer.Phone,
-            Address = customer.Address,
-            State = customer.State,
-            StateCode = customer.StateCode
         };
         IsEditing = true;
     }

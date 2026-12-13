@@ -7,6 +7,7 @@ using Avalonia.Controls;
 using InvoicePro.Models;
 using InvoicePro.Services;
 using InvoicePro.UI;
+using InvoicePro.Utils;
 using QuestPDF.Fluent;
 
 namespace InvoicePro.UI.CreditNote;
@@ -54,7 +55,7 @@ public partial class CreditNoteView : UserControl
             await Task.Run(() =>
             {
                 var pdfPath = GenerateCreditNotePdf(vm);
-                Process.Start(new ProcessStartInfo(pdfPath) { UseShellExecute = true });
+                PdfLauncher.Open(pdfPath);
             });
             vm.StatusText = "Ready";
             NavigationService.SetStatus?.Invoke($"Credit note {vm.InvoiceNumber} printed.");
@@ -100,7 +101,7 @@ public partial class CreditNoteView : UserControl
         {
             DocumentType          = "CREDIT_NOTE",
             DocumentNumber        = vm.InvoiceNumber,
-            DocumentDate          = vm.InvoiceDate.DateTime.ToString("dd-MMM-yyyy"),
+            DocumentDate          = vm.InvoiceDate.DateTime.ToString("dd/MM/yyyy"),
             OriginalInvoiceNumber = vm.OriginalInvNo ?? string.Empty,
             Company = new Company
             {
@@ -137,7 +138,7 @@ public partial class CreditNoteView : UserControl
             ProductAttributeLabel = "DESIGN",
             Transport             = vm.TransportName,
             ReverseCharge         = vm.ReverseCharge.Equals("Yes", StringComparison.OrdinalIgnoreCase),
-            DateOfSupply          = vm.DateOfSupply.DateTime.ToString("dd-MMM-yyyy"),
+            DateOfSupply          = vm.DateOfSupply.DateTime.ToString("dd/MM/yyyy"),
             PlaceOfSupply         = vm.PlaceOfSupply,
             GrossAmount           = vm.SubTotal,
             Discount              = vm.DiscountAmount,

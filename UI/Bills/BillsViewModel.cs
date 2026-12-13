@@ -10,6 +10,7 @@ using QuestPDF.Fluent;
 using InvoicePro.Data.SQLite;
 using InvoicePro.Models;
 using InvoicePro.Services;
+using InvoicePro.Utils;
 using InvoicePro.ViewModels;
 
 namespace InvoicePro.UI.Bills;
@@ -110,7 +111,7 @@ public partial class BillsViewModel : ViewModelBase
                 {
                     DocumentType = "TAX_INVOICE",
                     DocumentNumber = fullInvoice.InvoiceNumber,
-                    DocumentDate = fullInvoice.InvoiceDate.ToString("dd-MMM-yyyy"),
+                    DocumentDate = fullInvoice.InvoiceDate.ToString("dd/MM/yyyy"),
                     Company = company,
                     Customer = new PrintCustomerModel 
                     { 
@@ -156,7 +157,7 @@ public partial class BillsViewModel : ViewModelBase
                     }).ToList(),
                     Transport = !string.IsNullOrWhiteSpace(fullInvoice.TransportName) ? fullInvoice.TransportName : "Mahendra",
                     ReverseCharge = string.Equals(fullInvoice.ReverseCharge, "Yes", StringComparison.OrdinalIgnoreCase),
-                    DateOfSupply = fullInvoice.DateOfSupply == default ? fullInvoice.InvoiceDate.ToString("dd-MMM-yyyy") : fullInvoice.DateOfSupply.ToString("dd-MMM-yyyy"),
+                    DateOfSupply = fullInvoice.DateOfSupply == default ? fullInvoice.InvoiceDate.ToString("dd/MM/yyyy") : fullInvoice.DateOfSupply.ToString("dd/MM/yyyy"),
                     PlaceOfSupply = !string.IsNullOrWhiteSpace(fullInvoice.PlaceOfSupply) ? fullInvoice.PlaceOfSupply : "Mumbai",
                 };
 
@@ -164,7 +165,7 @@ public partial class BillsViewModel : ViewModelBase
                 string path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"Invoice_{fullInvoice.InvoiceNumber}.pdf");
                 doc.GeneratePdf(path);
                 
-                Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+                PdfLauncher.Open(path);
             }
             catch (Exception ex)
             {
@@ -186,13 +187,20 @@ public partial class BillsViewModel : ViewModelBase
             if (!ok) return;
         }
 
-        using var db = new BillingDbContext();
-        var invoice = await db.Invoices.FindAsync(SelectedInvoice.Id);
-        if (invoice != null)
+        try
         {
-            invoice.IsCancelled = true;
-            await db.SaveChangesAsync();
-            await LoadInvoicesAsync();
+            using var db = new BillingDbContext();
+            var invoice = await db.Invoices.FindAsync(SelectedInvoice.Id);
+            if (invoice != null)
+            {
+                invoice.IsCancelled = true;
+                await db.SaveChangesAsync();
+                await LoadInvoicesAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            NavigationService.SetStatus?.Invoke($"Cancel failed: {ex.Message}");
         }
     }
 
@@ -209,14 +217,26 @@ public partial class BillsViewModel : ViewModelBase
             if (!ok) return;
         }
 
-        using var db = new BillingDbContext();
-        var invoice = await db.Invoices.FindAsync(SelectedInvoice.Id);
-        if (invoice != null)
+        try
         {
-            db.Invoices.Remove(invoice);
-            await db.SaveChangesAsync();
-            SelectedInvoice = null;
-            await LoadInvoicesAsync();
+            using var db = new BillingDbContext();
+            // Load with items so EF cascade-deletes children before the parent
+            var invoice = await db.Invoices
+                .Include(i => i.Items)
+                .FirstOrDefaultAsync(i => i.Id == SelectedInvoice.Id);
+            if (invoice != null)
+            {
+                db.InvoiceItems.RemoveRange(invoice.Items);
+                db.Invoices.Remove(invoice);
+                await db.SaveChangesAsync();
+                SelectedInvoice = null;
+                await LoadInvoicesAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Delete failed: {ex.Message}");
+            NavigationService.SetStatus?.Invoke($"Delete failed: {ex.Message}");
         }
     }
 
