@@ -1,0 +1,67 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:InvoicePro.UI.CreditNote"
+             x:DataType="vm:CreditNotesListViewModel"
+             x:Class="InvoicePro.UI.CreditNote.CreditNotesListView"
+             Background="{StaticResource WinBg}">
+
+    <Grid RowDefinitions="Auto, *, Auto">
+
+        <!-- Filter Toolbar -->
+        <Border Grid.Row="0" Background="#F0F0F0"
+                BorderBrush="#C0C0C0" BorderThickness="0,0,0,1"
+                Padding="4,3">
+            <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                <TextBlock Text="Search:" VerticalAlignment="Center"/>
+                <TextBox Text="{Binding SearchText}" Watermark="CN # or customer…" Width="200"/>
+                <TextBlock Text="Date:" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                <DatePicker SelectedDate="{Binding SearchDate}" Height="24" CornerRadius="0"/>
+                <Button Content="Clear" Command="{Binding ClearSearchCommand}"/>
+            </StackPanel>
+        </Border>
+
+        <!-- DataGrid -->
+        <DataGrid Grid.Row="1"
+                  ItemsSource="{Binding CreditNotesList}"
+                  SelectedItem="{Binding SelectedCreditNote}"
+                  AutoGenerateColumns="False" IsReadOnly="True"
+                  BorderThickness="0"
+                  Background="White">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="CN No."       Binding="{Binding CreditNoteNumber}"                                Width="130" FontFamily="{StaticResource WinFontMono}"/>
+                <DataGridTextColumn Header="Date"         Binding="{Binding CreditNoteDate, StringFormat='{}{0:dd-MMM-yyyy}'}" Width="100"/>
+                <DataGridTextColumn Header="Orig. Inv No." Binding="{Binding OriginalInvNo}"                                   Width="120" FontFamily="{StaticResource WinFontMono}"/>
+                <DataGridTextColumn Header="Customer"     Binding="{Binding CustomerName}"                                    Width="*"/>
+                <DataGridTextColumn Header="Gross (₹)"   Binding="{Binding GrossAmount, StringFormat='{}{0:N2}'}"            Width="100" FontFamily="{StaticResource WinFontMono}"/>
+                <DataGridTextColumn Header="Discount (₹)" Binding="{Binding Discount, StringFormat='{}{0:N2}'}"              Width="100" FontFamily="{StaticResource WinFontMono}"/>
+                <DataGridTextColumn Header="Net (₹)"     Binding="{Binding NetAmount, StringFormat='{}{0:N2}'}"              Width="100" FontFamily="{StaticResource WinFontMono}"/>
+                <DataGridCheckBoxColumn Header="Cancelled" Binding="{Binding IsCancelled}"                                    Width="80"/>
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <!-- Action Bar -->
+        <Border Grid.Row="2" Background="#F0F0F0"
+                BorderBrush="#C0C0C0" BorderThickness="0,1,0,0"
+                Padding="4,3">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <Button Content="Print"
+                        Command="{Binding PrintSelectedCommand}"
+                        Classes="Primary"
+                        IsEnabled="{Binding SelectedCreditNote, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                <Button Content="✎ Edit"
+                        Command="{Binding EditSelectedCommand}"
+                        Classes="btn-secondary"
+                        IsEnabled="{Binding SelectedCreditNote, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                <Button Content="✖ Cancel"
+                        Command="{Binding CancelSelectedCommand}"
+                        Classes="Danger"
+                        IsEnabled="{Binding CanCancelSelected}"/>
+                <Button Content="🗑 Delete"
+                        Command="{Binding DeleteSelectedCommand}"
+                        Classes="Danger"
+                        IsEnabled="{Binding CanDeleteSelected}"/>
+            </StackPanel>
+        </Border>
+
+    </Grid>
+</UserControl>

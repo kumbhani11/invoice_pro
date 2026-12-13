@@ -21,7 +21,7 @@ public class InvoiceDocument : IDocument
             page.Size(PageSizes.A4);
             page.Margin(10, Unit.Millimetre);
             page.PageColor(Colors.White);
-            page.DefaultTextStyle(x => x.FontSize(9).FontFamily(Fonts.Arial).FontColor("#000000"));
+            page.DefaultTextStyle(x => x.FontSize(9).FontFamily("Noto Sans").FontColor("#000000"));
 
             // Outer border replicating .invoice-box
             page.Content()
@@ -183,7 +183,7 @@ public class InvoiceDocument : IDocument
                 HCell().Text("QTY").Bold().FontSize(9);
                 HCell().Text("UOM").Bold().FontSize(9);
                 HCell().Text("Rate").Bold().FontSize(9);
-                HCell().Text("AMOUNT RS.").Bold().FontSize(9);
+                HCell().Text("AMOUNT ₹").Bold().FontSize(9);
             });
 
             // Data rows
@@ -297,7 +297,7 @@ public class InvoiceDocument : IDocument
                 AmtRow($"GST {(t.CgstRate + t.SgstRate + t.IgstRate):0.#}%",
                        (t.CgstAmount + t.SgstAmount + t.IgstAmount).ToString("F2"));
                 AmtRow("Round Off",       t.RoundOff.ToString("F2"));
-                AmtRow("NET AMOUNT (Rs.)", t.NetAmount.ToString("F2"), bold: true);
+                AmtRow("NET AMOUNT (₹)", t.NetAmount.ToString("F2"), bold: true);
             });
         });
     }

@@ -24,7 +24,6 @@
                         Classes="companyBtn"
                         HorizontalAlignment="Stretch">
                     <StackPanel HorizontalAlignment="Center" Spacing="8">
-                        <TextBlock Text="🏢" FontSize="28" Foreground="#2563EB" HorizontalAlignment="Center"/>
                         <TextBlock Text="AVANI ENTERPRISE" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center"/>
                     </StackPanel>
                 </Button>
@@ -35,7 +34,6 @@
                         Classes="companyBtn"
                         HorizontalAlignment="Stretch">
                     <StackPanel HorizontalAlignment="Center" Spacing="8">
-                        <TextBlock Text="🏭" FontSize="28" Foreground="#2563EB" HorizontalAlignment="Center"/>
                         <TextBlock Text="HARDIKA CREATION" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center"/>
                     </StackPanel>
                 </Button>

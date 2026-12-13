@@ -74,10 +74,10 @@
                 BorderBrush="#C0C0C0" BorderThickness="0,1,0,0"
                 Padding="4,3">
             <StackPanel Orientation="Horizontal" Spacing="6">
-                <Button Content="✏ Edit"
+                <Button Content="Edit"
                         Command="{Binding EditSelectedCommand}" Classes="Primary"
                         IsEnabled="{Binding SelectedProduct, Converter={x:Static ObjectConverters.IsNotNull}}"/>
-                <Button Content="🗑 Delete"
+                <Button Content="Delete"
                         Command="{Binding DeleteSelectedCommand}" Classes="Danger"
                         IsEnabled="{Binding SelectedProduct, Converter={x:Static ObjectConverters.IsNotNull}}"/>
             </StackPanel>

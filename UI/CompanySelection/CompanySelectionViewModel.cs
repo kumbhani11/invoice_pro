@@ -82,6 +82,10 @@ public partial class CompanySelectionViewModel : ViewModelBase
                 await db.Database.MigrateAsync();
                 Log("MigrateAsync done");
 
+                // Ensure HSN column exists — safe to call on both fresh and existing DBs
+                await db.EnsureHsnColumnAsync();
+                Log("EnsureHsnColumnAsync done");
+
                 var company = await db.Companies.FirstOrDefaultAsync();
                 Log($"Company from DB: {company?.Name ?? "NULL"}");
                 var profile = DummyDataStore.GetCompanyProfile(companyName);
@@ -95,7 +99,6 @@ public partial class CompanySelectionViewModel : ViewModelBase
                         RegisteredOffice = profile.AddressLine1,
                         SalesOffice = profile.AddressLine2,
                         Phone = profile.Contact,
-                        Email = string.Empty,
                         GSTIN = profile.GSTIN,
                         State = profile.State,
                         StateCode = profile.StateCode,
@@ -143,9 +146,11 @@ public partial class CompanySelectionViewModel : ViewModelBase
                 Log($"SessionContext.CurrentCompany set to: {company.Name}");
             }
 
-            NavigationService.SetCompany?.Invoke(SessionContext.CurrentCompany?.Name ?? companyName);
-            NavigationService.SetStatus?.Invoke("Ready");
-            Log($"_createMainWindowOnSelect={_createMainWindowOnSelect}");
+            await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                NavigationService.SetCompany?.Invoke(SessionContext.CurrentCompany?.Name ?? companyName);
+                NavigationService.SetStatus?.Invoke("Ready");
+            });
 
             if (_createMainWindowOnSelect)
             {

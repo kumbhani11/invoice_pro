@@ -58,7 +58,7 @@ namespace InvoicePro.Data.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("Email")
+                    b.Property<string>("HSN")
                         .IsRequired()
                         .HasColumnType("TEXT");
 
@@ -378,6 +378,86 @@ namespace InvoicePro.Data.Migrations
                 });
 
             modelBuilder.Entity("InvoicePro.Models.Invoice", b =>
+                {
+                    b.Navigation("Items");
+                });
+
+            modelBuilder.Entity("InvoicePro.Models.CreditNote", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<decimal>("CGST").HasColumnType("TEXT");
+                    b.Property<string>("CreditNoteNumber").IsRequired().HasColumnType("TEXT");
+                    b.Property<DateTime>("CreditNoteDate").HasColumnType("TEXT");
+                    b.Property<string>("CustomerAddress").IsRequired().HasColumnType("TEXT");
+                    b.Property<string>("CustomerGSTIN").IsRequired().HasColumnType("TEXT");
+                    b.Property<string>("CustomerName").IsRequired().HasColumnType("TEXT");
+                    b.Property<string>("CustomerPhone").IsRequired().HasColumnType("TEXT");
+                    b.Property<string>("CustomerState").IsRequired().HasColumnType("TEXT");
+                    b.Property<string>("CustomerStateCode").IsRequired().HasColumnType("TEXT");
+                    b.Property<DateTime>("DateOfSupply").HasColumnType("TEXT");
+                    b.Property<decimal>("Discount").HasColumnType("TEXT");
+                    b.Property<decimal>("GrossAmount").HasColumnType("TEXT");
+                    b.Property<decimal>("IGST").HasColumnType("TEXT");
+                    b.Property<bool>("IsCancelled").HasColumnType("INTEGER");
+                    b.Property<decimal>("NetAmount").HasColumnType("TEXT");
+                    b.Property<string>("OriginalInvNo").IsRequired().HasColumnType("TEXT");
+                    b.Property<string>("PlaceOfSupply").IsRequired().HasColumnType("TEXT");
+                    b.Property<string>("PrintedAmountInWords").IsRequired().HasColumnType("TEXT");
+                    b.Property<string>("ReverseCharge").IsRequired().HasColumnType("TEXT");
+                    b.Property<decimal>("RoundOff").HasColumnType("TEXT");
+                    b.Property<string>("ShippingAddress").IsRequired().HasColumnType("TEXT");
+                    b.Property<string>("ShippingGSTIN").IsRequired().HasColumnType("TEXT");
+                    b.Property<string>("ShippingName").IsRequired().HasColumnType("TEXT");
+                    b.Property<string>("ShippingState").IsRequired().HasColumnType("TEXT");
+                    b.Property<string>("ShippingStateCode").IsRequired().HasColumnType("TEXT");
+                    b.Property<decimal>("SGST").HasColumnType("TEXT");
+                    b.Property<decimal>("TaxableAmount").HasColumnType("TEXT");
+                    b.Property<int>("TotalQuantity").HasColumnType("INTEGER");
+                    b.Property<string>("TransportName").IsRequired().HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+                    b.HasIndex("CreditNoteNumber").IsUnique();
+                    b.ToTable("CreditNotes");
+                });
+
+            modelBuilder.Entity("InvoicePro.Models.CreditNoteItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<decimal>("Amount").HasColumnType("TEXT");
+                    b.Property<int>("CreditNoteId").HasColumnType("INTEGER");
+                    b.Property<string>("Description").IsRequired().HasColumnType("TEXT");
+                    b.Property<string>("Fit").IsRequired().HasColumnType("TEXT");
+                    b.Property<string>("HSN").IsRequired().HasColumnType("TEXT");
+                    b.Property<string>("ProductCode").IsRequired().HasColumnType("TEXT");
+                    b.Property<decimal>("Quantity").HasColumnType("TEXT");
+                    b.Property<decimal>("Rate").HasColumnType("TEXT");
+                    b.Property<string>("Size").IsRequired().HasColumnType("TEXT");
+                    b.Property<decimal>("TaxRate").HasColumnType("TEXT");
+                    b.Property<string>("UOM").IsRequired().HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+                    b.HasIndex("CreditNoteId");
+                    b.ToTable("CreditNoteItems");
+                });
+
+            modelBuilder.Entity("InvoicePro.Models.CreditNoteItem", b =>
+                {
+                    b.HasOne("InvoicePro.Models.CreditNote", "CreditNote")
+                        .WithMany("Items")
+                        .HasForeignKey("CreditNoteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("CreditNote");
+                });
+
+            modelBuilder.Entity("InvoicePro.Models.CreditNote", b =>
                 {
                     b.Navigation("Items");
                 });

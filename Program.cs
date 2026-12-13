@@ -4,7 +4,9 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using Microsoft.EntityFrameworkCore;
+using QuestPDF.Drawing;
 using QuestPDF.Fluent;
+using QuestPDF.Infrastructure;
 using InvoicePro.Data.SQLite;
 
 namespace InvoicePro;
@@ -23,7 +25,16 @@ sealed class Program
         CultureInfo.DefaultThreadCurrentCulture = indianCulture;
         CultureInfo.DefaultThreadCurrentUICulture = indianCulture;
 
-        QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
+        QuestPDF.Settings.License = LicenseType.Community;
+
+        // Register Noto Sans for ₹ symbol support in PDF output
+        var fontPath = Path.Combine(AppContext.BaseDirectory, "Assets", "Fonts", "NotoSans-Regular.ttf");
+        if (File.Exists(fontPath))
+            FontManager.RegisterFont(File.OpenRead(fontPath));
+
+        var boldFontPath = Path.Combine(AppContext.BaseDirectory, "Assets", "Fonts", "NotoSans-Bold.ttf");
+        if (File.Exists(boldFontPath))
+            FontManager.RegisterFont(File.OpenRead(boldFontPath));
 
         var appData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         var appFolder = Path.Combine(appData, "InvoicePro");

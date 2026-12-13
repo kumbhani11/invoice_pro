@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Globalization;
 using System.Runtime.CompilerServices;
 
 namespace InvoicePro.UI.NewBill;
@@ -15,6 +16,11 @@ public class InvoiceItemModel : INotifyPropertyChanged
     private decimal _taxRate;
     private string _productCode = string.Empty;
 
+    // Text intermediaries — these are what the editing TextBoxes bind to.
+    // Parsing happens here so an empty or invalid string never crashes the binding.
+    private string _qtyText  = "1";
+    private string _rateText = "0";
+
     // Row index — set by ViewModel after collection changes
     public int SNo { get; set; }
 
@@ -30,16 +36,78 @@ public class InvoiceItemModel : INotifyPropertyChanged
         set => Set(ref _productCode, value);
     }
 
+    // ── QtyText ─────────────────────────────────────────────────────────
+    // The DataGrid editing TextBox binds here. Empty or invalid input → 0.
+    public string QtyText
+    {
+        get => _qtyText;
+        set
+        {
+            if (_qtyText == value) return;
+            _qtyText = value ?? string.Empty;
+            OnPropertyChanged(nameof(QtyText));
+
+            var parsed = ParseDecimal(value);
+            if (_qty != parsed)
+            {
+                _qty = parsed;
+                OnPropertyChanged(nameof(Qty));
+                Recalculate();
+            }
+        }
+    }
+
+    // ── RateText ─────────────────────────────────────────────────────────
+    // The DataGrid editing TextBox binds here. Empty or invalid input → 0.
+    public string RateText
+    {
+        get => _rateText;
+        set
+        {
+            if (_rateText == value) return;
+            _rateText = value ?? string.Empty;
+            OnPropertyChanged(nameof(RateText));
+
+            var parsed = ParseDecimal(value);
+            if (_rate != parsed)
+            {
+                _rate = parsed;
+                OnPropertyChanged(nameof(Rate));
+                Recalculate();
+            }
+        }
+    }
+
+    // ── Decimal backing properties ───────────────────────────────────────
+    // Read by ViewModel for calculations and by read-only cell templates.
+    // Setters keep the text intermediaries in sync (used when ViewModel
+    // stamps a value programmatically, e.g. from a loaded invoice).
     public decimal Qty
     {
         get => _qty;
-        set { Set(ref _qty, value); Recalculate(); }
+        set
+        {
+            if (_qty == value) return;
+            _qty = value;
+            _qtyText = value == 0 ? string.Empty : value.ToString("G29", CultureInfo.InvariantCulture);
+            OnPropertyChanged(nameof(Qty));
+            OnPropertyChanged(nameof(QtyText));
+            Recalculate();
+        }
     }
 
     public decimal Rate
     {
         get => _rate;
-        set { Set(ref _rate, value); Recalculate(); }
+        set
+        {
+            if (_rate == value) return;
+            _rate = value;
+            _rateText = value == 0 ? string.Empty : value.ToString("G29", CultureInfo.InvariantCulture);
+            OnPropertyChanged(nameof(Rate));
+            OnPropertyChanged(nameof(RateText));
+            Recalculate();
+        }
     }
 
     public decimal TaxRate
@@ -55,6 +123,15 @@ public class InvoiceItemModel : INotifyPropertyChanged
     {
         Amount = System.Math.Round(_qty * _rate, 2);
         OnPropertyChanged(nameof(Amount));
+    }
+
+    // ── Helpers ──────────────────────────────────────────────────────────
+    private static decimal ParseDecimal(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return 0m;
+        return decimal.TryParse(text.Trim(), NumberStyles.Any, CultureInfo.InvariantCulture, out var result)
+            ? result
+            : 0m;
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;

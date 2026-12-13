@@ -12,7 +12,7 @@
                 BorderBrush="#C0C0C0" BorderThickness="0,0,0,1"
                 Padding="4,3">
             <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                <Button Content="💾 Save Settings" Command="{Binding SaveSettingsCommand}" Classes="Success"/>
+                <Button Content="Save Settings" Command="{Binding SaveSettingsCommand}" Classes="Success"/>
                 <TextBlock Text="{Binding StatusMessage}"
                            Foreground="{StaticResource WinSuccess}"
                            FontWeight="SemiBold" VerticalAlignment="Center"/>
@@ -36,8 +36,8 @@
                     <TextBlock Text="Phone" FontWeight="SemiBold" Margin="0,6,0,0"/>
                     <TextBox Text="{Binding CurrentCompany.Phone}"/>
 
-                    <TextBlock Text="Email" FontWeight="SemiBold" Margin="0,6,0,0"/>
-                    <TextBox Text="{Binding CurrentCompany.Email}"/>
+                    <TextBlock Text="HSN Code" FontWeight="SemiBold" Margin="0,6,0,0"/>
+                    <TextBox Text="{Binding CurrentCompany.HSN}" Watermark="e.g. 6203"/>
 
                     <TextBlock Text="Registered Office Address" FontWeight="SemiBold" Margin="0,6,0,0"/>
                     <TextBox Text="{Binding CurrentCompany.RegisteredOffice}"

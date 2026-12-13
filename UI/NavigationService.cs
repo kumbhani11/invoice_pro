@@ -1,4 +1,5 @@
 using System;
+using InvoicePro.Models;
 using InvoicePro.ViewModels;
 
 namespace InvoicePro.UI;
@@ -12,4 +13,10 @@ public static class NavigationService
 
     // Open company selection dialog (used for switch-company flow). Assigned by MainWindow.
     public static Func<System.Threading.Tasks.Task>? OpenCompanySelection { get; set; }
+
+    // Opens the New Invoice tab pre-loaded with an existing invoice for editing.
+    public static Func<Invoice, System.Threading.Tasks.Task>? EditInvoice { get; set; }
+
+    // Opens the Credit Note tab pre-loaded with an existing credit note for editing.
+    public static Func<InvoicePro.Models.CreditNote, System.Threading.Tasks.Task>? EditCreditNote { get; set; }
 }

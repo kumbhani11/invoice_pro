@@ -214,14 +214,14 @@ class Program
     {
         try
         {
-            // 1.5 metres @ ₹200 = ₹300 (would have been ₹200 with int truncation)
+            // 1.5 metres @ Rs.200 = Rs.300 (would have been Rs.200 with int truncation)
             var items = new[] { new InvoiceLineItemInput { Quantity = 1.5m, Rate = 200m } };
             var r = InvoiceCalculationService.Calculate(items, 0m, 5m, isInterState: false);
             Assert(r.SubTotal == 300m,  $"Bug5b: SubTotal expected 300, got {r.SubTotal}");
             Assert(r.CgstAmount == 7.5m, $"Bug5b: CGST expected 7.5, got {r.CgstAmount}");
             Assert(r.SgstAmount == 7.5m, $"Bug5b: SGST expected 7.5, got {r.SgstAmount}");
 
-            // 0.333 kg @ ₹900 = ₹299.70
+            // 0.333 kg @ Rs.900 = Rs.299.70
             var items2 = new[] { new InvoiceLineItemInput { Quantity = 0.333m, Rate = 900m } };
             var r2 = InvoiceCalculationService.Calculate(items2, 0m, 18m, isInterState: true);
             decimal expectedSub = Math.Round(0.333m * 900m, 2);

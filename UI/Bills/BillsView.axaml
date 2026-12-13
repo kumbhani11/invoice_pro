@@ -43,14 +43,22 @@
                 BorderBrush="#C0C0C0" BorderThickness="0,1,0,0"
                 Padding="4,3">
             <StackPanel Orientation="Horizontal" Spacing="6">
-                <Button Content="🖨 Print Bill"
+                <Button Content="Print Bill"
                         Command="{Binding PrintSelectedCommand}"
                         Classes="Primary"
+                        IsEnabled="{Binding SelectedInvoice, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                <Button Content="✎ Edit Bill"
+                        Command="{Binding EditSelectedCommand}"
+                        Classes="btn-secondary"
                         IsEnabled="{Binding SelectedInvoice, Converter={x:Static ObjectConverters.IsNotNull}}"/>
                 <Button Content="✖ Cancel Bill"
                         Command="{Binding CancelSelectedCommand}"
                         Classes="Danger"
-                        IsEnabled="{Binding SelectedInvoice, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                        IsEnabled="{Binding CanCancelSelected}"/>
+                <Button Content="🗑 Delete Bill"
+                        Command="{Binding DeleteSelectedCommand}"
+                        Classes="Danger"
+                        IsEnabled="{Binding CanDeleteSelected}"/>
             </StackPanel>
         </Border>
 

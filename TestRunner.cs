@@ -304,7 +304,7 @@ public static class TestRunner
     {
         try
         {
-            // 1.5 metres @ ₹200 = ₹300 — would have been ₹200 with int truncation
+            // 1.5 metres @ Rs.200 = Rs.300 — would have been Rs.200 with int truncation
             var items = new[]
             {
                 new InvoiceLineItemInput { Quantity = 1.5m, Rate = 200m }

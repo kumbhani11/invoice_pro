@@ -6,9 +6,9 @@ using InvoicePro.UI;
 using InvoicePro.Services;
 using InvoicePro.UI.Backup;
 using InvoicePro.UI.Bills;
+using InvoicePro.UI.CreditNote;
 using InvoicePro.UI.Customers;
 using InvoicePro.UI.NewBill;
-using InvoicePro.UI.Products;
 using InvoicePro.UI.Reports;
 using InvoicePro.UI.Settings;
 
@@ -21,13 +21,17 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty] private string _companyName = "—";
     [ObservableProperty] private string _invoiceCountText = string.Empty;
 
-    // Tab active states (Dashboard removed)
+    // Tab active states
     [ObservableProperty] private bool _isNewBillActive;
     [ObservableProperty] private bool _isBillsActive;
     [ObservableProperty] private bool _isCustomersActive;
-    [ObservableProperty] private bool _isProductsActive;
+    [ObservableProperty] private bool _isCreditNoteActive;
+    [ObservableProperty] private bool _isCreditNotesListActive;
     [ObservableProperty] private bool _isReportsActive;
     [ObservableProperty] private bool _isCompanyActive;
+
+    // Shell status bar is hidden when tabs that have their own built-in status bar are active
+    public bool IsShellStatusBarVisible => !IsNewBillActive && !IsCreditNoteActive;
 
     public MainViewModel(string companyName = "AVANI ENTERPRISE")
     {
@@ -39,13 +43,23 @@ public partial class MainViewModel : ViewModelBase
         NavigationService.SetStatus       = text => StatusText = text;
         NavigationService.SetCompany      = name => CompanyName = name;
         NavigationService.SetInvoiceCount = text => InvoiceCountText = text;
+        NavigationService.EditInvoice     = EditInvoiceAsync;
+        NavigationService.EditCreditNote  = EditCreditNoteAsync;
         IsNewBillActive = true;
 
-        // React to global company changes
+        // React to global company changes — always marshal to UI thread
         SessionContext.CurrentCompanyChanged += company =>
         {
-            CompanyName = company?.Name ?? _companyName;
-            Navigate(new NewBillViewModel(company?.Name ?? _selectedCompanyName));
+            Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                var name = company?.Name ?? _companyName;
+                _selectedCompanyName = name;
+                CompanyName = name;
+                if (CurrentPage is CreditNoteViewModel)
+                    Navigate(new CreditNoteViewModel(name));
+                else
+                    Navigate(new NewBillViewModel(name));
+            });
         };
 
         // Load NewBillViewModel in background, then swap in
@@ -68,28 +82,50 @@ public partial class MainViewModel : ViewModelBase
         }
     }
 
+    private async Task EditCreditNoteAsync(InvoicePro.Models.CreditNote cn)
+    {
+        var vm = new CreditNoteViewModel(_selectedCompanyName);
+        Navigate(vm);
+        await Task.Delay(300);
+        await vm.LoadForEditAsync(cn);
+    }
+
+    private async Task EditInvoiceAsync(InvoicePro.Models.Invoice invoice)
+    {
+        // Always create a fresh NewBillViewModel so the company loads correctly
+        var vm = new NewBillViewModel(_selectedCompanyName);
+        Navigate(vm);
+
+        // Give the VM a moment to finish its async DB load before we overwrite fields
+        await Task.Delay(300);
+        await vm.LoadForEditAsync(invoice);
+    }
+
     
 
     private string _selectedCompanyName = "AVANI ENTERPRISE";
 
     private void Navigate(ViewModelBase page)
     {
-        CurrentPage       = page;
-        IsNewBillActive   = page is NewBillViewModel;
-        IsBillsActive     = page is BillsViewModel;
-        IsCustomersActive = page is CustomersViewModel;
-        IsProductsActive  = page is ProductsViewModel;
-        IsReportsActive   = page is ReportsViewModel;
-        IsCompanyActive   = page is SettingsViewModel;
+        CurrentPage            = page;
+        IsNewBillActive        = page is NewBillViewModel;
+        IsBillsActive          = page is BillsViewModel;
+        IsCustomersActive      = page is CustomersViewModel;
+        IsCreditNoteActive     = page is CreditNoteViewModel;
+        IsCreditNotesListActive = page is CreditNotesListViewModel;
+        IsReportsActive        = page is ReportsViewModel;
+        IsCompanyActive        = page is SettingsViewModel;
+        OnPropertyChanged(nameof(IsShellStatusBarVisible));
     }
 
-    [RelayCommand] private void NewBill()   => Navigate(new NewBillViewModel(_selectedCompanyName));
-    [RelayCommand] private void AllBills()  => Navigate(new BillsViewModel());
-    [RelayCommand] private void Customers() => Navigate(new CustomersViewModel());
-    [RelayCommand] private void Products()  => Navigate(new ProductsViewModel());
-    [RelayCommand] private void Reports()   => Navigate(new ReportsViewModel());
-    [RelayCommand] private void Company()   => Navigate(new SettingsViewModel());
-    [RelayCommand] private void Backup()    => Navigate(new BackupViewModel());
-    [RelayCommand] private void Settings()  => Navigate(new SettingsViewModel());
-    [RelayCommand] private void Exit()      => Environment.Exit(0);
+    [RelayCommand] private void NewBill()         => Navigate(new NewBillViewModel(_selectedCompanyName));
+    [RelayCommand] private void AllBills()         => Navigate(new BillsViewModel());
+    [RelayCommand] private void Customers()        => Navigate(new CustomersViewModel());
+    [RelayCommand] private void CreditNote()       => Navigate(new CreditNoteViewModel(_selectedCompanyName));
+    [RelayCommand] private void AllCreditNotes()   => Navigate(new CreditNotesListViewModel());
+    [RelayCommand] private void Reports()          => Navigate(new ReportsViewModel());
+    [RelayCommand] private void Company()          => Navigate(new SettingsViewModel());
+    [RelayCommand] private void Backup()           => Navigate(new BackupViewModel());
+    [RelayCommand] private void Settings()         => Navigate(new SettingsViewModel());
+    [RelayCommand] private void Exit()             => Environment.Exit(0);
 }

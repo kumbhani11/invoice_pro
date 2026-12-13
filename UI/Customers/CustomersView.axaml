@@ -31,12 +31,12 @@
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <StackPanel Orientation="Horizontal" Spacing="6">
-                                    <Button Content="✏" ToolTip.Tip="Edit" Width="36"
-                                            Command="{Binding DataContext.EditCustomerCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                            CommandParameter="{Binding}"/>
-                                    <Button Content="🗑" ToolTip.Tip="Delete" Width="36" Classes="Danger"
-                                            Command="{Binding DataContext.DeleteCustomerCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                            CommandParameter="{Binding}"/>
+                <Button Content="Edit"
+                        Command="{Binding DataContext.EditCustomerCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                        CommandParameter="{Binding}"/>
+                                    <Button Content="Delete" Classes="Danger"
+                        Command="{Binding DataContext.DeleteCustomerCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                        CommandParameter="{Binding}"/>
                                 </StackPanel>
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
@@ -90,10 +90,10 @@
                 BorderBrush="#C0C0C0" BorderThickness="0,1,0,0"
                 Padding="4,3">
             <StackPanel Orientation="Horizontal" Spacing="6">
-                <Button Content="✏ Edit"
+                <Button Content="Edit"
                         Command="{Binding EditSelectedCommand}" Classes="Primary"
                         IsEnabled="{Binding SelectedCustomer, Converter={x:Static ObjectConverters.IsNotNull}}"/>
-                <Button Content="🗑 Delete"
+                <Button Content="Delete"
                         Command="{Binding DeleteSelectedCommand}" Classes="Danger"
                         IsEnabled="{Binding SelectedCustomer, Converter={x:Static ObjectConverters.IsNotNull}}"/>
             </StackPanel>

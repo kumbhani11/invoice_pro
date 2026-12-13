@@ -24,8 +24,11 @@
                 <Border Classes="tab" Classes.tabActive="{Binding IsCustomersActive}">
                     <Button Classes="tabBtn" Content="Customers" Command="{Binding CustomersCommand}"/>
                 </Border>
-                <Border Classes="tab" Classes.tabActive="{Binding IsProductsActive}">
-                    <Button Classes="tabBtn" Content="Products" Command="{Binding ProductsCommand}"/>
+                <Border Classes="tab" Classes.tabActive="{Binding IsCreditNoteActive}">
+                    <Button Classes="tabBtn" Content="Credit Note" Command="{Binding CreditNoteCommand}"/>
+                </Border>
+                <Border Classes="tab" Classes.tabActive="{Binding IsCreditNotesListActive}">
+                    <Button Classes="tabBtn" Content="All Credit Notes" Command="{Binding AllCreditNotesCommand}"/>
                 </Border>
                 <Border Classes="tab" Classes.tabActive="{Binding IsReportsActive}">
                     <Button Classes="tabBtn" Content="Reports" Command="{Binding ReportsCommand}"/>
@@ -43,7 +46,7 @@
         <Border Grid.Row="2" Background="#F0F0F0"
                 BorderBrush="#C0C0C0" BorderThickness="0,1,0,0"
                 Padding="0"
-                IsVisible="{Binding !IsNewBillActive}">
+                IsVisible="{Binding IsShellStatusBarVisible}">
             <Grid ColumnDefinitions="*, Auto, Auto">
                 <Border Grid.Column="0" BorderBrush="#C0C0C0" BorderThickness="0,0,1,0" Padding="6,2">
                     <TextBlock Text="{Binding StatusText}" FontSize="11" VerticalAlignment="Center"/>

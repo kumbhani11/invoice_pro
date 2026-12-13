@@ -40,9 +40,10 @@
 
     <!-- Arial is the intended UI font for Latin text. It is available on all Windows installations.
          Nirmala UI is listed second as a fallback specifically for glyphs Arial lacks,
-         including the Rupee sign (U+20B9 ₹) which is absent in older Arial versions.
-         Avalonia performs glyph-level font fallback — Arial renders Latin, Nirmala UI fills missing glyphs. -->
-    <FontFamily x:Key="WinFontUI">Arial, Nirmala UI, Segoe UI, sans-serif</FontFamily>
+         including the Rupee sign (U+20B9 Rs.) which is absent in older Arial versions.
+         On Linux (dev builds) Noto Sans from Assets/Fonts covers all glyphs including ₹.
+         Avalonia performs glyph-level font fallback — Arial renders Latin, Nirmala UI / Noto Sans fills missing glyphs. -->
+    <FontFamily x:Key="WinFontUI">Arial, Nirmala UI, Segoe UI, avares://InvoicePro/Assets/Fonts#Noto Sans</FontFamily>
     <FontFamily x:Key="WinFontMono">Consolas, 'Courier New', monospace</FontFamily>
   </Application.Resources>
 
@@ -224,6 +225,22 @@
     <Style Selector="Button.btn-print:pointerover /template/ ContentPresenter">
       <Setter Property="Background" Value="#104AA9"/>
       <Setter Property="BorderBrush" Value="#104AA9"/>
+    </Style>
+    <!-- Reset/secondary button (amber) -->
+    <Style Selector="Button.btn-secondary">
+      <Setter Property="Background" Value="#C05C00"/>
+      <Setter Property="Foreground" Value="#FFFFFF"/>
+      <Setter Property="BorderBrush" Value="#C05C00"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Height" Value="32"/>
+      <Setter Property="MinHeight" Value="32"/>
+      <Setter Property="Padding" Value="14,0"/>
+      <Setter Property="CornerRadius" Value="4"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Button.btn-secondary:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#9C4900"/>
+      <Setter Property="BorderBrush" Value="#9C4900"/>
     </Style>
     <!-- Icon button (small square) -->
     <Style Selector="Button.btn-icon">

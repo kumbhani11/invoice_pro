@@ -35,7 +35,7 @@ public class MasterDocumentTemplate : IDocument
                 page.Size(PageSizes.A4);
                 page.Margin(15, Unit.Millimetre);
                 page.PageColor(Colors.White);
-                page.DefaultTextStyle(x => x.FontSize(9).FontFamily(Fonts.Arial).FontColor(TextPrimary));
+                page.DefaultTextStyle(x => x.FontSize(9).FontFamily("Noto Sans").FontColor(TextPrimary));
 
                 page.Content().Element(ComposeContent);
             });

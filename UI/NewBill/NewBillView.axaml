@@ -49,11 +49,11 @@
   <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
     <Grid Margin="10,10,10,6" RowDefinitions="Auto,Auto,Auto,38,*,Auto,34">
 
-      <Grid Grid.Row="0" ColumnDefinitions="*,Auto,*" Margin="0,0,0,6">
+      <Grid Grid.Row="0" ColumnDefinitions="*,Auto,*" Margin="0,0,0,3">
         <StackPanel Grid.Column="1" HorizontalAlignment="Center">
-          <TextBlock Text="TAX INVOICE" FontSize="22" FontWeight="ExtraBold" Foreground="#17243B" HorizontalAlignment="Center"/>
+          <TextBlock Text="TAX INVOICE" FontSize="16" FontWeight="ExtraBold" Foreground="#17243B" HorizontalAlignment="Center"/>
         </StackPanel>
-        <TextBlock Grid.Column="2" Text="Original for Recipient" FontSize="12" Foreground="#536176" HorizontalAlignment="Right" VerticalAlignment="Top"/>
+        <TextBlock Grid.Column="2" Text="Original for Recipient" FontSize="11" Foreground="#536176" HorizontalAlignment="Right" VerticalAlignment="Center"/>
       </Grid>
 
 
@@ -61,8 +61,8 @@
 <Grid Grid.Row="1"
       ColumnDefinitions="*,*"
       Margin="0,0,0,6"
-      Height="100"
-      MaxHeight="100">
+      Height="116"
+      MaxHeight="116">
 
     <!-- Company Information -->
     <Border Grid.Column="0"
@@ -78,7 +78,7 @@
 
             <Grid Grid.Row="1"
                   Margin="9,2,9,2"
-                  RowDefinitions="18,16,16,16"
+                  RowDefinitions="18,14,14,14,14"
                   ColumnDefinitions="*">
 
                 <TextBlock Grid.Row="0"
@@ -113,6 +113,27 @@
                 <Grid Grid.Row="2"
                       ColumnDefinitions="74,6,*">
                     <TextBlock Grid.Column="0"
+                               Text="Sales Office"
+                               FontSize="11"
+                               FontWeight="SemiBold"
+                               Foreground="#000000"
+                               VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="1"
+                               Text=":"
+                               FontSize="11"
+                               Foreground="#64748B"
+                               VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="2"
+                               Text="{Binding SelectedCompany.AddressLine2}"
+                               FontSize="11"
+                               Foreground="#000000"
+                               VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis"/>
+                </Grid>
+
+                <Grid Grid.Row="3"
+                      ColumnDefinitions="74,6,*">
+                    <TextBlock Grid.Column="0"
                                Text="Ph."
                                FontSize="11"
                                FontWeight="SemiBold"
@@ -131,7 +152,7 @@
                                TextTrimming="CharacterEllipsis"/>
                 </Grid>
 
-                <Grid Grid.Row="3"
+                <Grid Grid.Row="4"
                       ColumnDefinitions="74,6,*">
                     <TextBlock Grid.Column="0"
                                Text="GSTIN"
@@ -359,7 +380,7 @@
         <!-- State -->
         <Grid Grid.Row="4"
               Margin="8,0,8,0"
-              ColumnDefinitions="66,*,Auto,34">
+              ColumnDefinitions="66,*,Auto,*">
             <TextBlock Grid.Column="0"
                        Text="State"
                        Classes="lbl"
@@ -379,7 +400,6 @@
                        Text="Code"
                        FontSize="11"
                        FontWeight="SemiBold"
-                       Foreground="#64748B"
                        Margin="4,0,4,0"
                        VerticalAlignment="Center"/>
 
@@ -482,7 +502,7 @@
         <!-- State -->
         <Grid Grid.Row="4"
               Margin="8,0,8,0"
-              ColumnDefinitions="66,*,Auto,34">
+              ColumnDefinitions="66,*,Auto,*">
             <TextBlock Grid.Column="0"
                        Text="State"
                        Classes="lbl"
@@ -502,7 +522,6 @@
                        Text="Code"
                        FontSize="11"
                        FontWeight="SemiBold"
-                       Foreground="#64748B"
                        Margin="4,0,4,0"
                        VerticalAlignment="Center"/>
 
@@ -539,7 +558,7 @@
     <Border Grid.Column="2" Classes="sec" Margin="3" Padding="6,3">
         <Grid ColumnDefinitions="Auto,*">
             <TextBlock Grid.Column="0" Text="Date of Supply" Classes="lbl" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0"/>
-            <DatePicker Grid.Column="1" Height="26" MinHeight="26" FontSize="12" SelectedDate="{Binding DateOfSupply, Mode=TwoWay}" AutomationProperties.Name="Date of Supply"/>
+            <TextBox Grid.Column="1" Classes="inp" Height="26" MinHeight="26" FontSize="12" Padding="6,0" VerticalContentAlignment="Center" Text="{Binding DateOfSupplyString, Mode=TwoWay}" Watermark="dd/MM/yyyy" AutomationProperties.Name="Date of Supply"/>
         </Grid>
     </Border>
 
@@ -642,17 +661,12 @@
                     </DataTemplate>
                   </DataGridTemplateColumn.CellEditingTemplate>
                 </DataGridTemplateColumn>
-                <DataGridTemplateColumn Header="HSN" Width="0.9*">
+                <DataGridTemplateColumn Header="HSN" Width="0.9*" IsReadOnly="True">
                   <DataGridTemplateColumn.CellTemplate>
                     <DataTemplate>
                       <TextBlock Text="{Binding Hsn}" HorizontalAlignment="Center" FontSize="12" VerticalAlignment="Center"/>
                     </DataTemplate>
                   </DataGridTemplateColumn.CellTemplate>
-                  <DataGridTemplateColumn.CellEditingTemplate>
-                    <DataTemplate>
-                      <TextBox Text="{Binding Hsn, Mode=TwoWay}" Margin="2" BorderThickness="0" FontSize="12"/>
-                    </DataTemplate>
-                  </DataGridTemplateColumn.CellEditingTemplate>
                 </DataGridTemplateColumn>
                 <DataGridTemplateColumn Header="QTY" Width="0.8*">
                   <DataGridTemplateColumn.CellTemplate>
@@ -662,27 +676,16 @@
                   </DataGridTemplateColumn.CellTemplate>
                   <DataGridTemplateColumn.CellEditingTemplate>
                     <DataTemplate>
-                      <TextBox Text="{Binding Qty, Mode=TwoWay}" Margin="2" BorderThickness="0" FontSize="12" HorizontalContentAlignment="Center"/>
+                      <TextBox Text="{Binding QtyText, Mode=TwoWay}" Margin="2" BorderThickness="0" FontSize="12" HorizontalContentAlignment="Center"/>
                     </DataTemplate>
                   </DataGridTemplateColumn.CellEditingTemplate>
                 </DataGridTemplateColumn>
-                <DataGridTemplateColumn Header="UOM" Width="0.9*">
+                <DataGridTemplateColumn Header="UOM" Width="0.9*" IsReadOnly="True">
                   <DataGridTemplateColumn.CellTemplate>
                     <DataTemplate>
                       <TextBlock Text="{Binding Uom}" HorizontalAlignment="Center" FontSize="12" VerticalAlignment="Center"/>
                     </DataTemplate>
                   </DataGridTemplateColumn.CellTemplate>
-                  <DataGridTemplateColumn.CellEditingTemplate>
-                    <DataTemplate>
-                      <ComboBox SelectedItem="{Binding Uom, Mode=TwoWay}" Margin="1" Height="26" FontSize="12">
-                        <ComboBoxItem>Pcs</ComboBoxItem>
-                        <ComboBoxItem>Mtr</ComboBoxItem>
-                        <ComboBoxItem>Kg</ComboBoxItem>
-                        <ComboBoxItem>Box</ComboBoxItem>
-                        <ComboBoxItem>Set</ComboBoxItem>
-                      </ComboBox>
-                    </DataTemplate>
-                  </DataGridTemplateColumn.CellEditingTemplate>
                 </DataGridTemplateColumn>
                 <DataGridTemplateColumn Header="Rate (₹)" Width="1.1*">
                   <DataGridTemplateColumn.CellTemplate>
@@ -692,7 +695,7 @@
                   </DataGridTemplateColumn.CellTemplate>
                   <DataGridTemplateColumn.CellEditingTemplate>
                     <DataTemplate>
-                      <TextBox Text="{Binding Rate, Mode=TwoWay}" Margin="2" BorderThickness="0" FontSize="12" HorizontalContentAlignment="Right"/>
+                      <TextBox Text="{Binding RateText, Mode=TwoWay}" Margin="2" BorderThickness="0" FontSize="12" HorizontalContentAlignment="Right"/>
                     </DataTemplate>
                   </DataGridTemplateColumn.CellEditingTemplate>
                 </DataGridTemplateColumn>
@@ -802,12 +805,18 @@
       </Border>
 
       <Border Grid.Row="6" Background="#FFFFFF" BorderBrush="#CBD3DF" BorderThickness="1,1,0,0" Padding="10,0" Height="34">
-        <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto">
+        <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto">
           <TextBlock Grid.Column="0" Text="Ready" FontSize="12" Foreground="#536176" VerticalAlignment="Center" Margin="0,0,8,0"/>
           <TextBlock Grid.Column="1" Text="{Binding CompanyName}" FontSize="12" FontWeight="Bold" Foreground="#17243B" VerticalAlignment="Center" Margin="0,0,8,0"/>
           <Button Grid.Column="2" Name="SwitchCompanyBtn" Content="Switch" Height="22" Padding="10,0" FontSize="11" Command="{Binding SwitchCompanyCommand}" AutomationProperties.Name="Switch Company" Margin="0,0,8,0"/>
           <TextBlock Grid.Column="3" Text="Printing automatically saves the invoice." FontSize="11" Foreground="#536176" VerticalAlignment="Center" Margin="0,0,8,0"/>
-          <Button Grid.Column="4" Classes="btn-print" Command="{Binding PrintCommand}" IsEnabled="{Binding !IsPrinting}" AutomationProperties.Name="Print Invoice">
+          <Button Grid.Column="4" Classes="btn-secondary" Command="{Binding ClearFormCommand}" Height="26" Padding="12,0" FontSize="11" FontWeight="SemiBold" Margin="0,0,8,0" AutomationProperties.Name="Reset Invoice">
+            <StackPanel Orientation="Horizontal" Spacing="4">
+              <Path Data="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z" Fill="White" Width="12" Height="12" Stretch="Uniform"/>
+              <TextBlock Text="Reset" FontSize="11" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+          <Button Grid.Column="5" Classes="btn-print" Command="{Binding PrintCommand}" IsEnabled="{Binding !IsPrinting}" AutomationProperties.Name="Print Invoice">
             <StackPanel Orientation="Horizontal" Spacing="5">
               <Path Data="M6 2H18V6H6V2ZM4 7H20A2 2 0 0 1 22 9V15H18V18H6V15H2V9A2 2 0 0 1 4 7ZM6 12H18V15H6V12ZM8 19V21H16V19H8Z" Fill="#FFFFFF" Width="13" Height="13" Stretch="Uniform"/>
               <TextBlock Text="Print" FontSize="12" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>

@@ -2,7 +2,7 @@
 
 ## Files to Modify
 - `UI/NewBill/NewBillView.axaml` — primary target (all 8 issues)
-- `App.axaml` — font family fix for ₹ rendering
+- `App.axaml` — font family fix for Rs. rendering
 
 ## Steps
 

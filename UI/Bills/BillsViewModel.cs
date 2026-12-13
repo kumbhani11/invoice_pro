@@ -21,6 +21,12 @@ public partial class BillsViewModel : ViewModelBase
     [ObservableProperty] private DateTimeOffset? _searchDate;
     [ObservableProperty] private Invoice? _selectedInvoice;
 
+    // Set from code-behind to show confirmation dialogs
+    public Func<string, string, Task<bool>>? ConfirmAsync { get; set; }
+
+    public bool CanCancelSelected => SelectedInvoice != null && !SelectedInvoice.IsCancelled;
+    public bool CanDeleteSelected => SelectedInvoice != null;
+
     public BillsViewModel()
     {
         _ = LoadInvoicesAsync();
@@ -45,6 +51,12 @@ public partial class BillsViewModel : ViewModelBase
 
         var result = await query.OrderByDescending(i => i.InvoiceDate).ThenByDescending(i => i.Id).ToListAsync();
         InvoicesList = new ObservableCollection<Invoice>(result);
+    }
+
+    partial void OnSelectedInvoiceChanged(Invoice? value)
+    {
+        OnPropertyChanged(nameof(CanCancelSelected));
+        OnPropertyChanged(nameof(CanDeleteSelected));
     }
 
     async partial void OnSearchTextChanged(string value)
@@ -165,7 +177,15 @@ public partial class BillsViewModel : ViewModelBase
     private async Task CancelSelectedAsync()
     {
         if (SelectedInvoice == null || SelectedInvoice.IsCancelled) return;
-        
+
+        if (ConfirmAsync != null)
+        {
+            bool ok = await ConfirmAsync(
+                "Cancel Invoice",
+                $"Cancel invoice {SelectedInvoice.InvoiceNumber}? This cannot be undone.");
+            if (!ok) return;
+        }
+
         using var db = new BillingDbContext();
         var invoice = await db.Invoices.FindAsync(SelectedInvoice.Id);
         if (invoice != null)
@@ -174,5 +194,44 @@ public partial class BillsViewModel : ViewModelBase
             await db.SaveChangesAsync();
             await LoadInvoicesAsync();
         }
+    }
+
+    [RelayCommand]
+    private async Task DeleteSelectedAsync()
+    {
+        if (SelectedInvoice == null) return;
+
+        if (ConfirmAsync != null)
+        {
+            bool ok = await ConfirmAsync(
+                "Delete Invoice",
+                $"Permanently delete invoice {SelectedInvoice.InvoiceNumber}? This cannot be undone.");
+            if (!ok) return;
+        }
+
+        using var db = new BillingDbContext();
+        var invoice = await db.Invoices.FindAsync(SelectedInvoice.Id);
+        if (invoice != null)
+        {
+            db.Invoices.Remove(invoice);
+            await db.SaveChangesAsync();
+            SelectedInvoice = null;
+            await LoadInvoicesAsync();
+        }
+    }
+
+    [RelayCommand]
+    private async Task EditSelectedAsync()
+    {
+        if (SelectedInvoice == null) return;
+
+        // Load full invoice with line items before handing off
+        using var db = new BillingDbContext();
+        var full = await db.Invoices
+            .Include(i => i.Items)
+            .FirstOrDefaultAsync(i => i.Id == SelectedInvoice.Id);
+
+        if (full != null && NavigationService.EditInvoice != null)
+            await NavigationService.EditInvoice(full);
     }
 }

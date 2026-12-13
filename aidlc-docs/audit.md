@@ -42,7 +42,7 @@
 
 ## UI Fix Pass — 8 Issues
 **Timestamp**: 2025-07-15T00:00:00Z
-**User Input**: "The New Invoice screen layout outline is now correct. Fix the remaining issues below. Do not change business logic, calculations or PDF output. Build and run at before reporting. follow aidlc rules properly for fixing in correct way. [8 issues: fit-on-screen, duplicate status bar, Bill To compact, icons/₹, company info binding, invoice details, typography, product table]"
+**User Input**: "The New Invoice screen layout outline is now correct. Fix the remaining issues below. Do not change business logic, calculations or PDF output. Build and run at before reporting. follow aidlc rules properly for fixing in correct way. [8 issues: fit-on-screen, duplicate status bar, Bill To compact, icons/Rs., company info binding, invoice details, typography, product table]"
 **AI Response**: Reading all relevant files. Planning changes to NewBillView.axaml, MainWindow.axaml, App.axaml. No changes to ViewModel business logic, calculation service, or PDF generator.
 **Context**: Code Generation fix pass started.
 

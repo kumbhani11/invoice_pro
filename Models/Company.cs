@@ -5,7 +5,6 @@ public class Company {
     public string RegisteredOffice { get; set; } = string.Empty;
     public string SalesOffice { get; set; } = string.Empty;
     public string Phone { get; set; } = string.Empty;
-    public string Email { get; set; } = string.Empty;
     public string GSTIN { get; set; } = string.Empty;
     public string State { get; set; } = string.Empty;
     public string StateCode { get; set; } = string.Empty;
@@ -15,4 +14,6 @@ public class Company {
     public string IFSC { get; set; } = string.Empty;
     public string TermsAndConditions { get; set; } = string.Empty;
     public string AuthorizedSignatoryText { get; set; } = string.Empty;
+    public string HSN { get; set; } = "6203";
+    // Email removed — not required for invoicing
 }

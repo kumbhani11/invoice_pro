@@ -184,7 +184,7 @@
                        HorizontalAlignment="Center"/>
           </Border>
           <Border Grid.Column="8" BorderBrush="Black" BorderThickness="0,0,0,1" Padding="2">
-            <TextBlock Text="AMOUNT RS." FontWeight="Bold" FontSize="8"
+            <TextBlock Text="AMOUNT ₹" FontWeight="Bold" FontSize="8"
                        HorizontalAlignment="Center"/>
           </Border>
         </Grid>
@@ -398,7 +398,7 @@
               <!-- NET AMOUNT -->
               <Border Padding="3,2">
                 <Grid ColumnDefinitions="*,Auto">
-                  <TextBlock Grid.Column="0" Text="NET AMOUNT (Rs.)" FontWeight="Bold" FontSize="8"/>
+                  <TextBlock Grid.Column="0" Text="NET AMOUNT (₹)" FontWeight="Bold" FontSize="8"/>
                   <TextBlock Grid.Column="1" Text="{Binding GrandTotal, StringFormat='{}{0:F2}'}"
                              FontWeight="Bold" FontSize="11"
                              HorizontalAlignment="Right" MinWidth="70" TextAlignment="Right"/>

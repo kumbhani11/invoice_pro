@@ -30,6 +30,7 @@ public partial class NewBillViewModel : ViewModelBase
     // ── Company & Customer ────────────────────────────────────────────────
     [ObservableProperty] private CompanyProfile _selectedCompany = new();
     [ObservableProperty] private string _companyName     = string.Empty;
+    [ObservableProperty] private string _companyHsn      = "6203";
     [ObservableProperty] private string _companyAddress1 = string.Empty;
     [ObservableProperty] private string _companyAddress2 = string.Empty;
     [ObservableProperty] private string _companyPhone    = string.Empty;
@@ -65,10 +66,11 @@ public partial class NewBillViewModel : ViewModelBase
     [ObservableProperty] private string _invoiceDateString = DateTime.Now.ToString("dd/MM/yyyy");
 
     // ── Transport ─────────────────────────────────────────────────────────
-    [ObservableProperty] private string _reverseCharge   = "No";
-    [ObservableProperty] private string _transportName   = "Mahendra";
+    [ObservableProperty] private string _reverseCharge        = "No";
+    [ObservableProperty] private string _transportName        = "Mahendra";
     [ObservableProperty] private DateTimeOffset _dateOfSupply = DateTimeOffset.Now;
-    [ObservableProperty] private string _placeOfSupply   = "Mumbai";
+    [ObservableProperty] private string _dateOfSupplyString   = DateTime.Now.ToString("dd/MM/yyyy");
+    [ObservableProperty] private string _placeOfSupply        = "Mumbai";
 
     // ── Inter-state flag (drives CGST+SGST vs IGST) ──────────────────────
     [ObservableProperty] private bool _isInterState;
@@ -85,7 +87,7 @@ public partial class NewBillViewModel : ViewModelBase
     // ── Totals ────────────────────────────────────────────────────────────
     [ObservableProperty] private decimal _discountPercent;      // clamped 0-100
     [ObservableProperty] private string  _discountPercentText = "0"; // raw text input
-    [ObservableProperty] private decimal _discountAmount;       // computed flat ₹
+    [ObservableProperty] private decimal _discountAmount;       // computed flat Rs.
     [ObservableProperty] private decimal _subTotal;
     [ObservableProperty] private decimal _taxTotal;
     [ObservableProperty] private decimal _grandTotal;
@@ -130,14 +132,12 @@ public partial class NewBillViewModel : ViewModelBase
         SelectedCompany = DummyDataStore.GetCompanyProfile(selectedCompanyName);
         PreviewCompanyName = SelectedCompany.CompanyName;
         Customers = new ObservableCollection<CustomerModel>(DummyDataStore.Customers);
-        // Reload customers when the current company changes at runtime
-        SessionContext.CurrentCompanyChanged += async _ => await LoadCustomersFromDbAsync();
         // Reload customers when any other part of the app mutates customers
         SessionContext.CustomersChanged += async () => await LoadCustomersFromDbAsync();
         InvoiceItems.CollectionChanged += OnCollectionChanged;
         // ensure at least one blank row is visible by default for easier data entry
         if (InvoiceItems.Count == 0)
-            InvoiceItems.Add(new InvoiceItemModel());
+            InvoiceItems.Add(new InvoiceItemModel { Hsn = CompanyHsn, Uom = "Pcs" });
         UseSameCustomer = true;
         // Run both DB loads in parallel for faster startup
         _ = Task.WhenAll(LoadCompanyFromDbAsync(), LoadCustomersFromDbAsync());
@@ -214,6 +214,10 @@ public partial class NewBillViewModel : ViewModelBase
                 CompanyGstin     = company.GSTIN;
                 CompanyState     = company.State;
                 CompanyStateCode = company.StateCode;
+                CompanyHsn       = string.IsNullOrWhiteSpace(company.HSN) ? "6203" : company.HSN;
+                // Stamp HSN on any rows that were added before the DB load completed
+                foreach (var row in InvoiceItems)
+                    row.Hsn = CompanyHsn;
                 InvoiceState     = company.State ?? string.Empty;
                 InvoiceStateCode = company.StateCode ?? string.Empty;
                 InvoiceDate      = DateTimeOffset.Now;
@@ -373,6 +377,34 @@ public partial class NewBillViewModel : ViewModelBase
         }
     }
 
+    // Keep DateOfSupply (DateTimeOffset) in sync with the plain-text string field
+    partial void OnDateOfSupplyStringChanged(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return;
+        var txt = value.Trim();
+        if (DateTime.TryParseExact(txt, "dd/MM/yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out var dt))
+        {
+            var dto = new DateTimeOffset(dt.Date);
+            if (DateOfSupply.Date != dto.Date)
+            {
+                _dateOfSupplyWasInitialized = true;
+                DateOfSupply = dto;
+            }
+        }
+        else
+        {
+            NavigationService.SetStatus?.Invoke("Invalid date of supply format. Use dd/MM/yyyy (e.g. 15/08/2026).");
+        }
+    }
+
+    // Keep DateOfSupplyString in sync when DateOfSupply changes programmatically
+    partial void OnDateOfSupplyChanged(DateTimeOffset value)
+    {
+        var formatted = value.DateTime.ToString("dd/MM/yyyy");
+        if (DateOfSupplyString != formatted)
+            DateOfSupplyString = formatted;
+    }
+
     // Validate and normalize invoice number format like "H-425" or comma-separated "H-425, A-876"
     partial void OnInvoiceNumberChanged(string value)
     {
@@ -500,7 +532,7 @@ public partial class NewBillViewModel : ViewModelBase
     [RelayCommand] private void TogglePreview() => IsPreviewVisible = !IsPreviewVisible;
 
     // ── Row commands ──────────────────────────────────────────────────────
-    [RelayCommand] private void AddRow() => InvoiceItems.Add(new InvoiceItemModel());
+    [RelayCommand] private void AddRow() => InvoiceItems.Add(new InvoiceItemModel { Hsn = CompanyHsn, Uom = "Pcs" });
     [RelayCommand] private void RemoveRow() { if (InvoiceItems.Count > 0) InvoiceItems.RemoveAt(InvoiceItems.Count - 1); }
 
     [RelayCommand]
@@ -730,9 +762,122 @@ public partial class NewBillViewModel : ViewModelBase
         catch { /* PDF failure must not block the save */ }
     }
 
+    // ── Load existing invoice for editing ─────────────────────────────────
+    public async Task LoadForEditAsync(Invoice invoice)
+    {
+        // Reload from DB with items if caller didn't include them
+        Invoice full = invoice;
+        if (invoice.Items.Count == 0)
+        {
+            try
+            {
+                using var db = new BillingDbContext();
+                full = await db.Invoices.Include(i => i.Items)
+                               .FirstOrDefaultAsync(i => i.Id == invoice.Id) ?? invoice;
+            }
+            catch { /* use what we have */ }
+        }
+
+        // ── Invoice header ────────────────────────────────────────────────
+        _suppressInvoiceNumberChange = true;
+        InvoiceNumber = full.InvoiceNumber;
+        _suppressInvoiceNumberChange = false;
+
+        var invDate = new DateTimeOffset(full.InvoiceDate);
+        InvoiceDate       = invDate;
+        InvoiceDateOnly   = full.InvoiceDate;
+        InvoiceDateString = full.InvoiceDate.ToString("dd/MM/yyyy");
+
+        // ── Transport / supply details ────────────────────────────────────
+        ReverseCharge      = string.IsNullOrWhiteSpace(full.ReverseCharge) ? "No" : full.ReverseCharge;
+        TransportName      = full.TransportName ?? string.Empty;
+        PlaceOfSupply      = full.PlaceOfSupply ?? string.Empty;
+        _dateOfSupplyWasInitialized = true;
+        DateOfSupply       = full.DateOfSupply == default ? invDate : new DateTimeOffset(full.DateOfSupply);
+        DateOfSupplyString = (full.DateOfSupply == default ? full.InvoiceDate : full.DateOfSupply).ToString("dd/MM/yyyy");
+
+        // ── Bill-to party (snapshot from saved invoice) ───────────────────
+        // Try to match against the loaded customer list first; fall back to raw snapshot
+        var matchedCustomer = Customers.FirstOrDefault(c =>
+            string.Equals(c.CustomerName, full.CustomerName, StringComparison.OrdinalIgnoreCase));
+
+        if (matchedCustomer != null)
+        {
+            SelectedCustomer = matchedCustomer;   // triggers OnSelectedCustomerChanged auto-fill
+        }
+        else
+        {
+            // No DB match — populate display fields directly from snapshot
+            SelectedCustomer = null;
+            BillToName      = full.CustomerName      ?? string.Empty;
+            BillToAddress   = full.CustomerAddress   ?? string.Empty;
+            BillToGstin     = full.CustomerGSTIN     ?? string.Empty;
+            BillToState     = full.CustomerState     ?? string.Empty;
+            BillToStateCode = full.CustomerStateCode ?? string.Empty;
+        }
+
+        // ── Supply-to party ───────────────────────────────────────────────
+        SupplyToName      = full.ShippingName      ?? string.Empty;
+        SupplyToAddress   = full.ShippingAddress   ?? string.Empty;
+        SupplyToGstin     = full.ShippingGSTIN     ?? string.Empty;
+        SupplyToState     = full.ShippingState     ?? string.Empty;
+        SupplyToStateCode = full.ShippingStateCode ?? string.Empty;
+        // Prevent OnSelectedCustomerChanged from overwriting supply-to fields
+        UseSameCustomer = string.Equals(full.CustomerName, full.ShippingName, StringComparison.OrdinalIgnoreCase);
+
+        // ── Discount ──────────────────────────────────────────────────────
+        // Derive discount % from saved gross/discount amounts
+        if (full.GrossAmount > 0 && full.Discount > 0)
+        {
+            var pct = Math.Round(full.Discount / full.GrossAmount * 100m, 4);
+            DiscountPercentText = pct.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture);
+        }
+        else
+        {
+            DiscountPercentText = "0";
+        }
+
+        // ── GST rate ──────────────────────────────────────────────────────
+        if (full.TaxableAmount > 0)
+        {
+            if (full.IGST > 0)
+            {
+                IsInterState  = true;
+                GstPercentage = Math.Round(full.IGST / full.TaxableAmount * 100m, 1);
+            }
+            else if (full.CGST > 0 || full.SGST > 0)
+            {
+                IsInterState  = false;
+                GstPercentage = Math.Round((full.CGST + full.SGST) / full.TaxableAmount * 100m, 1);
+            }
+        }
+
+        // ── Line items ────────────────────────────────────────────────────
+        InvoiceItems.Clear();
+        foreach (var item in full.Items)
+        {
+            InvoiceItems.Add(new InvoiceItemModel
+            {
+                ProductDescription = item.Description ?? string.Empty,
+                ProductCode        = item.ProductCode  ?? string.Empty,
+                Fit                = item.Fit           ?? string.Empty,
+                Size               = item.Size          ?? string.Empty,
+                Hsn                = item.HSN           ?? CompanyHsn,
+                Uom                = item.UOM           ?? "Pcs",
+                TaxRate            = item.TaxRate,
+                Qty                = item.Quantity,
+                Rate               = item.Rate,
+            });
+        }
+        if (InvoiceItems.Count == 0)
+            InvoiceItems.Add(new InvoiceItemModel { Hsn = CompanyHsn, Uom = "Pcs" });
+
+        StatusText = $"Editing invoice {full.InvoiceNumber}";
+    }
+
     // ── Clear ─────────────────────────────────────────────────────────────
     [RelayCommand]
-    private void ClearForm()
+    private async Task ClearForm()
     {
         _dateOfSupplyWasInitialized = false;
         SelectedCustomer = null;
@@ -741,12 +886,35 @@ public partial class NewBillViewModel : ViewModelBase
         DiscountAmount      = 0;
         GstPercentage    = 5m;
         InvoiceItems.Clear();
+        InvoiceItems.Add(new InvoiceItemModel { Hsn = CompanyHsn, Uom = "Pcs" });
         InvoiceDate      = DateTimeOffset.Now;
-        InvoiceNumber    = $"INV-{DateTime.Now:yyMMddHHmmss}";
-        InvoiceState     = string.Empty;
-        InvoiceStateCode = string.Empty;
+        InvoiceDateString = DateTime.Now.ToString("dd/MM/yyyy");
+        InvoiceState     = CompanyState;
+        InvoiceStateCode = CompanyStateCode;
         ReverseCharge    = "No";
         TransportName    = "Mahendra";
+        DateOfSupply     = DateTimeOffset.Now;
+        DateOfSupplyString = DateTime.Now.ToString("dd/MM/yyyy");
         PlaceOfSupply    = "Mumbai";
+        StatusText       = "Ready";
+
+        // Fetch the next invoice number from DB (same logic as initial load)
+        try
+        {
+            using var db = new BillingDbContext();
+            var prefixSetting = await db.ApplicationSettings.AsNoTracking().FirstOrDefaultAsync(s => s.Key == "InvoicePrefix");
+            string prefix = !string.IsNullOrWhiteSpace(prefixSetting?.Value)
+                ? prefixSetting.Value.Trim().ToUpperInvariant()
+                : (!string.IsNullOrWhiteSpace(CompanyName) ? CompanyName[0].ToString().ToUpperInvariant() : "INV");
+            var lastInvoice = await db.Invoices.AsNoTracking().OrderByDescending(i => i.Id).FirstOrDefaultAsync();
+            var nextNumber = (lastInvoice?.Id ?? 0) + 1;
+            _suppressInvoiceNumberChange = true;
+            InvoiceNumber = $"{prefix}-{nextNumber}";
+            _suppressInvoiceNumberChange = false;
+        }
+        catch
+        {
+            InvoiceNumber = $"INV-{DateTime.Now:yyMMddHHmmss}";
+        }
     }
 }
