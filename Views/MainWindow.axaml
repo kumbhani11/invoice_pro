@@ -30,8 +30,8 @@
                 <Border Classes="tab" Classes.tabActive="{Binding IsCreditNotesListActive}">
                     <Button Classes="tabBtn" Content="All Credit Notes" Command="{Binding AllCreditNotesCommand}"/>
                 </Border>
-                <Border Classes="tab" Classes.tabActive="{Binding IsReportsActive}">
-                    <Button Classes="tabBtn" Content="Reports" Command="{Binding ReportsCommand}"/>
+                <Border Classes="tab" Classes.tabActive="{Binding IsBackupActive}">
+                    <Button Classes="tabBtn" Content="Import / Export" Command="{Binding BackupCommand}"/>
                 </Border>
                 <Border Classes="tab" Classes.tabActive="{Binding IsCompanyActive}">
                     <Button Classes="tabBtn" Content="Company" Command="{Binding CompanyCommand}"/>

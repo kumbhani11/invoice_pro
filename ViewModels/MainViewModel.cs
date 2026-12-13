@@ -9,7 +9,6 @@ using InvoicePro.UI.Bills;
 using InvoicePro.UI.CreditNote;
 using InvoicePro.UI.Customers;
 using InvoicePro.UI.NewBill;
-using InvoicePro.UI.Reports;
 using InvoicePro.UI.Settings;
 
 namespace InvoicePro.ViewModels;
@@ -27,7 +26,7 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty] private bool _isCustomersActive;
     [ObservableProperty] private bool _isCreditNoteActive;
     [ObservableProperty] private bool _isCreditNotesListActive;
-    [ObservableProperty] private bool _isReportsActive;
+    [ObservableProperty] private bool _isBackupActive;
     [ObservableProperty] private bool _isCompanyActive;
 
     // Shell status bar is hidden when tabs that have their own built-in status bar are active
@@ -107,14 +106,14 @@ public partial class MainViewModel : ViewModelBase
 
     private void Navigate(ViewModelBase page)
     {
-        CurrentPage            = page;
-        IsNewBillActive        = page is NewBillViewModel;
-        IsBillsActive          = page is BillsViewModel;
-        IsCustomersActive      = page is CustomersViewModel;
-        IsCreditNoteActive     = page is CreditNoteViewModel;
+        CurrentPage             = page;
+        IsNewBillActive         = page is NewBillViewModel;
+        IsBillsActive           = page is BillsViewModel;
+        IsCustomersActive       = page is CustomersViewModel;
+        IsCreditNoteActive      = page is CreditNoteViewModel;
         IsCreditNotesListActive = page is CreditNotesListViewModel;
-        IsReportsActive        = page is ReportsViewModel;
-        IsCompanyActive        = page is SettingsViewModel;
+        IsBackupActive          = page is BackupViewModel;
+        IsCompanyActive         = page is SettingsViewModel;
         OnPropertyChanged(nameof(IsShellStatusBarVisible));
     }
 
@@ -123,9 +122,8 @@ public partial class MainViewModel : ViewModelBase
     [RelayCommand] private void Customers()        => Navigate(new CustomersViewModel());
     [RelayCommand] private void CreditNote()       => Navigate(new CreditNoteViewModel(_selectedCompanyName));
     [RelayCommand] private void AllCreditNotes()   => Navigate(new CreditNotesListViewModel());
-    [RelayCommand] private void Reports()          => Navigate(new ReportsViewModel());
-    [RelayCommand] private void Company()          => Navigate(new SettingsViewModel());
     [RelayCommand] private void Backup()           => Navigate(new BackupViewModel());
+    [RelayCommand] private void Company()          => Navigate(new SettingsViewModel());
     [RelayCommand] private void Settings()         => Navigate(new SettingsViewModel());
     [RelayCommand] private void Exit()             => Environment.Exit(0);
 }
