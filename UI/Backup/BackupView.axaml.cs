@@ -26,6 +26,12 @@ public partial class BackupView : UserControl
 
     private static string AppFolder()
     {
+        // Primary: derive from the currently-open database path (always correct)
+        var current = BillingDbContext.CurrentDatabasePath;
+        if (!string.IsNullOrWhiteSpace(current) && File.Exists(current))
+            return Path.GetDirectoryName(current)!;
+
+        // Fallback: standard app-data path
         var path = System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData);
         return Path.Combine(path, "InvoicePro");
     }
@@ -122,16 +128,15 @@ public partial class BackupView : UserControl
         {
             try
             {
-                if (!Directory.Exists(folder)) Directory.CreateDirectory(folder);
-                // Test write access
-                var test = Path.Combine(folder, $".invoicepro_test_{Guid.NewGuid():N}");
-                File.WriteAllText(test, "test");
-                File.Delete(test);
-                return folder;
+                if (!string.IsNullOrWhiteSpace(folder))
+                {
+                    if (!Directory.Exists(folder))
+                        Directory.CreateDirectory(folder);
+                    return folder;
+                }
             }
             catch { }
         }
-        // Ultimate fallback — temp dir always works
         return Path.GetTempPath();
     }
 
