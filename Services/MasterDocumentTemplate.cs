@@ -115,9 +115,9 @@ public class MasterDocumentTemplate : IDocument
                 {
                     col.Item().Row(r =>
                     {
-                        r.ConstantItem(88).AlignRight().Text(lbl + " :").FontSize(8f);
-                        r.ConstantItem(5);
-                        var vt = r.RelativeItem().AlignRight().Text(val).FontSize(boldVal ? 10f : 8f);
+                        r.ConstantItem(95).AlignRight().Text(lbl).FontSize(8f);
+                        r.ConstantItem(8).AlignCenter().Text(":").FontSize(8f);
+                        var vt = r.RelativeItem().AlignLeft().Text(val).FontSize(boldVal ? 10f : 8f);
                         if (boldVal) vt.Bold();
                     });
                 }
@@ -169,7 +169,7 @@ public class MasterDocumentTemplate : IDocument
             {
                 col.Item().Row(r =>
                 {
-                    r.ConstantItem(68).Text("Supply to party").FontSize(8f).Medium();
+                    r.ConstantItem(68).Text("Supply to party :").FontSize(8f).Medium();
                     r.RelativeItem().Text(_m.Supply.Name).FontSize(9.5f).Bold();
                 });
                 col.Item().PaddingLeft(68).Text(_m.Supply.Address).FontSize(8f);

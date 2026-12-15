@@ -33,3 +33,4 @@ _ReSharper*/
 *.db
 *.db-shm
 *.db-wal
+publish_**
